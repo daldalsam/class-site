@@ -1,0 +1,39 @@
+-- ─────────────────────────────────────────────
+-- 세어 보고 지우기 — 지우기 전에 몇 개가 지워지는지 먼저 셉니다.
+--
+-- 예: 연습으로 넣은 답 가운데 「테스트」라는 말이 들어간 것만 지우기
+-- 지운 답은 되살릴 수 없습니다. 조건(where 뒤)을 좁게 쓰고, 한 덩이씩 실행합니다.
+-- SQL Editor에서 덩이 하나만 붙여 넣고 → Run → 결과를 보고 → 다음 덩이.
+-- ─────────────────────────────────────────────
+
+
+-- 덩이 1 · 세어 보기: 지워질 줄이 몇 개이고 어떤 것인지 봅니다. (아무것도 지우지 않음)
+select count(*) as 지워질_개수
+from public.submissions
+where answer like '%테스트%';
+
+select id, student, content, answer, created_at
+from public.submissions
+where answer like '%테스트%'
+order by id;
+
+
+-- 덩이 2 · 지우기: 덩이 1에서 본 개수를 아래 「3」 자리에 넣고 실행합니다.
+--         세어 본 개수와 지금 개수가 다르면 지우지 않고 멈춥니다.
+do $$
+declare
+  expected int := 3;   -- ← 덩이 1에서 본 개수
+  now_count int;
+begin
+  select count(*) into now_count from public.submissions where answer like '%테스트%';
+  if now_count <> expected then
+    raise exception '지금 %개라서, 예상한 %개와 달라 지우지 않았어요', now_count, expected;
+  end if;
+  delete from public.submissions where answer like '%테스트%';
+end $$;
+
+
+-- 덩이 3 · 다시 세기: 0이 나오면 끝입니다.
+select count(*) as 남은_개수
+from public.submissions
+where answer like '%테스트%';

@@ -1,0 +1,20 @@
+{
+  "name": "class-site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "정보교사 연수용 실습 배포판 — 내 수업 사이트의 출발점",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "engines": {
+    "node": ">=20.9"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

@@ -1,0 +1,24 @@
+// ─────────────────────────────────────────────
+//  사이트 설정 — 이 파일 한 곳만 고치면 됩니다.
+//  이 파일은 공개 저장소에 올라갑니다. 비밀 키 · 비밀번호 · 학생 이름 · 개인 메일은 넣지 않습니다.
+// ─────────────────────────────────────────────
+
+const siteConfig = {
+  // 사이트 제목: 왼쪽 메뉴 맨 위와 브라우저 탭에 보입니다.
+  title: "우리 반 수업 사이트",
+
+  // Supabase 프로젝트 주소(Project URL). 예: "https://abcdefghijkl.supabase.co"
+  // 비어 있으면 화면에 「아직 연결 전」이 보이고, 제출 버튼은 눌리지 않습니다.
+  supabaseUrl: "",
+
+  // Supabase 공개 키(publishable key). "sb_publishable_"로 시작합니다.
+  // 공개 키는 브라우저에 보여도 되는 키라 여기에 둡니다. 누가 무엇을 할 수 있는지는 DB 권한(견본 SQL)이 지킵니다.
+  // "sb_secret_"로 시작하는 비밀 키는 절대 넣지 않습니다.
+  supabasePublishableKey: "",
+
+  // 제출 받기: true면 학생 제출을 받고, false면 제출 칸에 「지금은 받지 않아요」가 보입니다.
+  // 연수가 끝나 더 받지 않을 때 false로 바꾸고 올립니다. 완전히 닫으려면 sql/3-쓰기-닫기.sql도 실행합니다.
+  acceptSubmissions: true,
+};
+
+export default siteConfig;
