@@ -1,0 +1,43 @@
+# 배포판 ZIP 만들기
+# main에 올릴 때마다 class-site.zip을 새로 만들어 릴리스 「배포판」(태그 zip)에 붙입니다.
+# 받는 주소: 이 저장소의 releases/latest/download/class-site.zip (늘 같음)
+# ZIP 안에는 맨 위 폴더가 없어, 「모두 압축 풀기」를 하면 class-site 폴더 하나만 생깁니다.
+# 이 파일과 .gitattributes는 ZIP에 들어가지 않습니다(.gitattributes의 export-ignore).
+name: 배포판 ZIP
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zip
+  cancel-in-progress: false
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ZIP 만들기(맨 위 폴더 없이)
+        run: git archive --format=zip -o "$RUNNER_TEMP/class-site.zip" HEAD
+
+      - name: 태그 zip을 지금 커밋으로 옮기기
+        run: |
+          git tag -f zip
+          git push -f origin refs/tags/zip
+
+      - name: 릴리스에 붙이기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view zip >/dev/null 2>&1; then
+            gh release upload zip "$RUNNER_TEMP/class-site.zip" --clobber
+          else
+            gh release create zip "$RUNNER_TEMP/class-site.zip" --title "배포판" --latest \
+              --notes "연수 가이드의 「배포판 받기」가 받는 ZIP입니다. 아래 class-site.zip을 받습니다. main에 올릴 때마다 저절로 새로 만들어집니다."
+          fi
