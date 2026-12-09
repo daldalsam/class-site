@@ -108,6 +108,9 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 ## 올리기(GitHub)
 
 - 「올려 줘」는 `git add` → `git commit`(한국어 한 줄) → `git push`입니다. 올린 뒤 저장소 페이지에서 확인할 것을 알려 드립니다. Vercel에 이어져 있으면 1~2분 뒤 사이트가 바뀝니다.
-- 처음 올릴 때: `git init` → `git branch -M main` → `git remote add origin <선생님이 준 저장소 주소>`.
-  이름 · 메일은 이 저장소에만 설정합니다(`git config user.name`, `git config user.email`). 메일은 GitHub 설정의 **메일 숨김 주소**(`…@users.noreply.github.com`)를 선생님께 받아 씁니다.
-- 처음 올릴 때 뜨는 GitHub 로그인 창은 선생님이 직접 승인합니다.
+- 처음 올릴 때(3차시)는 GitHub CLI(`gh`)로 잇고, 공개 저장소도 Claude가 만듭니다. 자세한 차례는 단계 파일 `steps/GitHub에-올리기.md`의 「Claude에게 — 안내 순서」를 따릅니다.
+  1. `gh --version`(없으면 설치) → `gh auth status` → `gh auth login --hostname github.com --git-protocol https --web`을 **백그라운드로** 켜고, 나온 8자리 숫자와 `https://github.com/login/device`를 알려 드립니다. 선생님이 숫자를 넣고 승인하면 `gh auth setup-git`.
+  2. 이 폴더가 Git 저장소가 아니면 `git init`(가지 이름 `main`). 이름 · 메일은 **이 저장소에만** 설정합니다(`git config user.name`, `git config user.email`). 메일은 `gh api user`의 `id` · `login`으로 만든 숨김 주소 `<id>+<login>@users.noreply.github.com`을 씁니다(개인 메일은 쓰지 않음).
+  3. 저장 기록을 남기고 `gh repo create class-site --public --source . --remote origin --push`. 내 계정에 `class-site`가 이미 있으면 덮어쓰지 않고 `class-site2`로 만들지 묻습니다.
+- 설치 창 · 승인 · 맥 암호는 선생님이 직접 합니다. 비밀번호 · 토큰은 대화창으로 받지 않습니다.
+- 윈도우에서 GitHub CLI 설치가 끝내 안 되면: 선생님이 github.com에서 빈 공개 저장소를 만들어 주소와 숨김 메일(Settings → Emails)을 주면 `git remote add origin <주소>` → `git push`. 뜨는 로그인 창(「Sign in with your browser」 → 「Authorize」)은 선생님이 직접 승인합니다.

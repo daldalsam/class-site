@@ -12,7 +12,12 @@
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(git push)",
-      "Bash(git push *)"
+      "Bash(git push *)",
+      "Bash(gh --version)",
+      "Bash(gh auth status)",
+      "Bash(gh auth setup-git)",
+      "Bash(gh api user)",
+      "Bash(gh repo view *)"
     ],
     "ask": [
       "Bash(git push *--force*)",
