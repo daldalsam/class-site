@@ -13,8 +13,8 @@
 //    --rubric 채점/채점-기준.md         채점 기준 파일
 //
 //  크레딧을 아끼는 장치
-//    - 이미 채점한 답은 다시 보내지 않습니다(같은 답 · 같은 기준 · 같은 모델이면 채점 기록을 씀).
-//      채점 기준을 고치면 새 기준으로 다시 채점합니다.
+//    - 이미 채점한 답은 다시 보내지 않습니다(같은 답 · 같은 기준 · 같은 지시 · 같은 모델이면 채점 기록을 씀).
+//      채점 기준이나 AI에게 주는 지시(buildMessages)를 고치면 다시 채점합니다.
 //    - AI에는 채점 기준과 답만 보냅니다. 학생 칸(번호 · 별명)은 보내지 않습니다.
 // ─────────────────────────────────────────────
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, appendFileSync } from "node:fs";
@@ -203,8 +203,10 @@ function buildMessages(rubric, answer) {
   ];
 }
 
+// AI에게 보내는 글 전체(지시 · 채점 기준 · 답)와 모델로 열쇠를 만듭니다.
 function cacheKey(model, rubric, answer) {
-  return createHash("sha256").update(`${model}\n${rubric.text}\n${answer}`).digest("hex").slice(0, 32);
+  const messages = JSON.stringify(buildMessages(rubric, answer));
+  return createHash("sha256").update(`${model}\n${messages}`).digest("hex").slice(0, 32);
 }
 
 function loadCache() {

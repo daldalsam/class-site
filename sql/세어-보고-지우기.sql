@@ -4,6 +4,7 @@
 -- 예: 연습으로 넣은 답 가운데 「테스트」라는 말이 들어간 것만 지우기
 -- 지운 답은 되살릴 수 없습니다. 조건(where 뒤)을 좁게 쓰고, 한 덩이씩 실행합니다.
 -- SQL Editor에서 덩이 하나만 붙여 넣고 → Run → 결과를 보고 → 다음 덩이.
+-- 견본 SQL ④(채점 표)를 붙였으면, 제출을 지울 때 그 제출의 채점도 함께 지워집니다.
 -- ─────────────────────────────────────────────
 
 
@@ -37,3 +38,49 @@ end $$;
 select count(*) as 남은_개수
 from public.submissions
 where answer like '%테스트%';
+
+
+-- ─────────────────────────────────────────────
+-- 채점 표(견본 SQL ④)에서 채점만 지울 때 — 같은 차례로 합니다.
+-- 예: 콘텐츠 「글자도 숫자예요」의 채점 가운데 「초안」만 지우기(확정한 채점과 학생 답은 남음)
+-- ─────────────────────────────────────────────
+
+
+-- 덩이 4 · 세어 보기: 지워질 채점이 몇 개이고 어떤 것인지 봅니다. (아무것도 지우지 않음)
+select count(*) as 지워질_개수
+from public.grades g
+join public.submissions s on s.id = g.submission_id
+where s.content = '글자도 숫자예요' and g.status = '초안';
+
+select g.submission_id as 제출번호, s.student, g.ai_score, g.status, g.graded_at
+from public.grades g
+join public.submissions s on s.id = g.submission_id
+where s.content = '글자도 숫자예요' and g.status = '초안'
+order by g.submission_id;
+
+
+-- 덩이 5 · 지우기: 덩이 4에서 본 개수를 아래 「3」 자리에 넣고 실행합니다.
+--         세어 본 개수와 지금 개수가 다르면 지우지 않고 멈춥니다.
+do $$
+declare
+  expected int := 3;   -- ← 덩이 4에서 본 개수
+  now_count int;
+begin
+  select count(*) into now_count
+  from public.grades g
+  join public.submissions s on s.id = g.submission_id
+  where s.content = '글자도 숫자예요' and g.status = '초안';
+  if now_count <> expected then
+    raise exception '지금 %개라서, 예상한 %개와 달라 지우지 않았어요', now_count, expected;
+  end if;
+  delete from public.grades g
+  using public.submissions s
+  where s.id = g.submission_id and s.content = '글자도 숫자예요' and g.status = '초안';
+end $$;
+
+
+-- 덩이 6 · 다시 세기: 0이 나오면 끝입니다.
+select count(*) as 남은_개수
+from public.grades g
+join public.submissions s on s.id = g.submission_id
+where s.content = '글자도 숫자예요' and g.status = '초안';

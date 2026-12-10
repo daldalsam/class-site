@@ -1,0 +1,209 @@
+-- ─────────────────────────────────────────────
+-- 견본 SQL ④ 채점 표 — 「채점 업그레이드」에서 붙입니다(연수 중에는 쓰지 않음)
+--
+-- 쓰는 법: 견본 SQL ①②를 먼저 실행한 뒤, SQL Editor에 이 파일 전체를 붙여 넣고 → Run.
+--          「Success」가 나오면 됩니다. 여러 번 실행해도 괜찮습니다(있는 채점은 그대로).
+--
+-- 제출 하나에 채점 한 줄입니다. 관리자만 읽습니다.
+-- 표에 바로 쓰지 못하고, 아래 세 함수로만 씁니다(확정한 점수가 덮이지 않게).
+--   grade_upload(items)           AI 채점 결과를 「초안」으로 올림. 확정한 줄은 건드리지 않음
+--   grade_confirm(제출번호, 점수, 피드백)   점수 · 피드백을 확정(확정한 줄을 다시 확정하면 고침)
+--   grade_unconfirm(제출번호)        확정 풀기 — 확정한 점수 · 피드백을 지우고 AI 초안으로 되돌림
+-- 화면에서 부르는 법: supabase.rpc("grade_upload", { items: [...] }) — 로그인한 관리자만 됩니다.
+-- 채점 표를 지울 때는 sql/세어-보고-지우기.sql의 「채점」 덩이를 씁니다.
+-- ─────────────────────────────────────────────
+
+-- 0. 앞의 SQL이 있는지 봅니다.
+do $$
+begin
+  if to_regclass('public.submissions') is null then
+    raise exception '견본 SQL ①(제출 표)을 먼저 실행해 주세요';
+  end if;
+  if to_regprocedure('public.is_admin()') is null then
+    raise exception '견본 SQL ②(관리자만 읽기)를 먼저 실행해 주세요';
+  end if;
+end $$;
+
+-- 1. 채점 표: 한 줄이 제출 하나의 채점입니다. 학생 칸은 없습니다(제출 표에서 이어 봄).
+create table if not exists public.grades (
+  submission_id  bigint primary key references public.submissions(id) on delete cascade,  -- 제출번호(제출을 지우면 채점도 지워짐)
+  ai_score       integer check (ai_score >= 0),                                 -- AI 점수
+  ai_feedback    text check (char_length(ai_feedback) <= 2000),                 -- AI 피드백
+  alt_score      integer check (alt_score >= 0),                                -- 다른 후보 점수(AI가 두 점수 사이에서 갈렸을 때만, 비어 있어도 됨)
+  model          text check (char_length(model) <= 100),                        -- 채점한 모델
+  status         text not null default '초안' check (status in ('초안', '확정')),  -- 초안 / 확정
+  final_score    integer check (final_score >= 0),                              -- 확정 점수
+  final_feedback text check (char_length(final_feedback) <= 2000),              -- 확정 피드백
+  confirmed_at   timestamptz,                                                    -- 확정한 때
+  edited         boolean generated always as (                                   -- AI 점수와 다르게 확정했나(고친 기록)
+                   status = '확정' and ai_score is not null and final_score <> ai_score
+                 ) stored,
+  graded_at      timestamptz,                                                    -- AI 결과를 마지막으로 올린 때(AI 채점 없이 확정했으면 빈칸)
+  constraint grades_confirmed_has_score
+    check (status = '초안' or (final_score is not null and confirmed_at is not null))
+);
+
+comment on table public.grades is '채점: 제출 하나에 한 줄. AI 초안과 교사 확정. 관리자만 읽고, 쓰기는 grade_ 함수로만';
+
+-- 2. 줄마다 권한을 따지게 켜고, 권한을 여기서 다시 정합니다(프로젝트의 기본 설정에 기대지 않음).
+alter table public.grades enable row level security;
+revoke all on table public.grades from anon, authenticated;
+grant select on table public.grades to authenticated;   -- 읽기만. 쓰기 · 고치기 · 지우기는 화면에서 못 함
+
+drop policy if exists "관리자만 읽기" on public.grades;
+create policy "관리자만 읽기" on public.grades
+  for select to authenticated
+  using ((select public.is_admin()));
+
+-- 3. AI 채점 결과 올리기 — 결과 CSV의 줄들을 목록으로 보냅니다.
+--    items 예: [{"submission_id": 12, "answer": "학생 답 그대로", "ai_score": 2,
+--               "ai_feedback": "…", "alt_score": 3, "model": "claude-haiku-5-5"}, …]
+--    - answer는 꼭 넣습니다. 제출의 답과 다르면 건너뜁니다(다른 답안 파일 · 견본 답안의 결과를 막으려고).
+--    - 확정한 줄은 그대로 둡니다. 점수가 빈 줄(채점하지 못한 답)은 건너뜁니다.
+--    - 돌려주는 것: {"written": 올린 줄, "kept_confirmed": 확정이라 그대로 둔 줄,
+--                    "mismatched": 답이 달라 건너뛴 줄, "skipped": 그 밖에 건너뛴 줄}
+create or replace function public.grade_upload(items jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r jsonb;
+  sid bigint;
+  score integer;
+  alt integer;
+  sub_answer text;
+  cur_status text;
+  n_written int := 0;
+  n_kept int := 0;
+  n_mismatched int := 0;
+  n_skipped int := 0;
+begin
+  if not public.is_admin() then
+    raise exception '관리자만 채점 결과를 올릴 수 있어요';
+  end if;
+  if items is null or jsonb_typeof(items) <> 'array' then
+    raise exception '채점 결과는 목록([…])으로 보내 주세요';
+  end if;
+  if jsonb_array_length(items) > 2000 then
+    raise exception '한 번에 2000줄까지 올릴 수 있어요';
+  end if;
+
+  for r in select value from jsonb_array_elements(items) loop
+    begin
+      sid := nullif(trim(r ->> 'submission_id'), '')::bigint;
+      score := round(nullif(trim(r ->> 'ai_score'), '')::numeric)::integer;
+      alt := round(nullif(trim(r ->> 'alt_score'), '')::numeric)::integer;
+    exception when others then
+      n_skipped := n_skipped + 1;   -- 숫자가 아닌 칸
+      continue;
+    end;
+    if sid is null or score is null or score < 0 or (r ->> 'answer') is null then
+      n_skipped := n_skipped + 1;
+      continue;
+    end if;
+
+    select s.answer into sub_answer from public.submissions s where s.id = sid;
+    if not found then
+      n_skipped := n_skipped + 1;   -- 없는 제출(지웠거나 번호가 틀림)
+      continue;
+    end if;
+    -- 엑셀을 거치며 생기는 차이(줄바꿈 · 빈칸 · 수식 막는 ')는 같은 것으로 봅니다.
+    if regexp_replace(trim(sub_answer), '\s+', ' ', 'g')
+       <> regexp_replace(trim(regexp_replace(r ->> 'answer', '^''(?=[=+@-]|\s)', '')), '\s+', ' ', 'g') then
+      n_mismatched := n_mismatched + 1;
+      continue;
+    end if;
+
+    select g.status into cur_status from public.grades g where g.submission_id = sid;
+    if cur_status = '확정' then
+      n_kept := n_kept + 1;
+      continue;
+    end if;
+
+    insert into public.grades as g (submission_id, ai_score, ai_feedback, alt_score, model, graded_at)
+    values (
+      sid,
+      score,
+      left(nullif(trim(r ->> 'ai_feedback'), ''), 2000),
+      case when alt >= 0 and alt <> score then alt end,
+      left(nullif(trim(r ->> 'model'), ''), 100),
+      now()
+    )
+    on conflict (submission_id) do update
+      set ai_score = excluded.ai_score,
+          ai_feedback = excluded.ai_feedback,
+          alt_score = excluded.alt_score,
+          model = excluded.model,
+          graded_at = now()
+      where g.status = '초안';   -- 그사이 확정했으면 덮지 않음
+    if found then
+      n_written := n_written + 1;
+    else
+      n_kept := n_kept + 1;
+    end if;
+  end loop;
+
+  return jsonb_build_object(
+    'written', n_written, 'kept_confirmed', n_kept,
+    'mismatched', n_mismatched, 'skipped', n_skipped
+  );
+end;
+$$;
+
+-- 4. 확정 — 점수는 꼭, 피드백은 비우면 AI 피드백을 씁니다.
+--    AI 채점이 없는 제출도 교사가 바로 확정할 수 있습니다.
+create or replace function public.grade_confirm(p_submission_id bigint, p_score integer, p_feedback text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception '관리자만 확정할 수 있어요';
+  end if;
+  if p_score is null or p_score < 0 then
+    raise exception '점수를 0 이상으로 넣어 주세요';
+  end if;
+  if not exists (select 1 from public.submissions s where s.id = p_submission_id) then
+    raise exception '제출번호 %인 제출이 없어요', p_submission_id;
+  end if;
+
+  insert into public.grades as g (submission_id, status, final_score, final_feedback, confirmed_at)
+  values (p_submission_id, '확정', p_score, left(nullif(trim(p_feedback), ''), 2000), now())
+  on conflict (submission_id) do update
+    set status = '확정',
+        final_score = excluded.final_score,
+        final_feedback = coalesce(excluded.final_feedback, g.ai_feedback),
+        confirmed_at = now();
+end;
+$$;
+
+-- 5. 확정 풀기 — 확정한 점수 · 피드백을 지우고 AI 초안으로 되돌립니다(다시 채점해 올릴 수 있게).
+--    고친 기록(edited)도 함께 지워집니다. 다시 확정하면 새로 남습니다.
+create or replace function public.grade_unconfirm(p_submission_id bigint)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception '관리자만 확정을 풀 수 있어요';
+  end if;
+  update public.grades
+     set status = '초안', final_score = null, final_feedback = null, confirmed_at = null
+   where submission_id = p_submission_id
+     and status = '확정';
+end;
+$$;
+
+-- 6. 함수 권한: 로그인한 사람만 부를 수 있고, 함수 안에서 관리자인지 다시 봅니다.
+revoke all on function public.grade_upload(jsonb) from public, anon;
+revoke all on function public.grade_confirm(bigint, integer, text) from public, anon;
+revoke all on function public.grade_unconfirm(bigint) from public, anon;
+grant execute on function public.grade_upload(jsonb) to authenticated;
+grant execute on function public.grade_confirm(bigint, integer, text) to authenticated;
+grant execute on function public.grade_unconfirm(bigint) to authenticated;

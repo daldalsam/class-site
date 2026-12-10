@@ -31,4 +31,5 @@ Supabase는 공개 키(`sb_publishable_…`)만 `site.config.js`에 넣고, 전�
 | `app/` | 화면(콘텐츠 `app/content/…`, 도구 `app/tools/…`, 교사 화면 `app/teacher`) |
 | `sql/` | Supabase SQL 편집기에 붙여 넣는 견본 SQL |
 | `채점/` | 채점 프로그램 · 채점 기준 · 견본 답안 |
+| `자료/교육과정/` | 2022 개정 교육과정 고시(중학교 · 고등학교 「정보」 성취기준, 총론 일부) — 앱을 설계할 때 |
 | `steps/` | 차시마다 받는 단계 파일과 진행 기록 |
