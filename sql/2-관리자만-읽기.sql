@@ -18,7 +18,7 @@ revoke all on table public.admins from anon, authenticated;
 -- 2. 관리자 메일 넣기
 do $$
 declare
-  admin_email text := lower(trim('여기에-내-구글-메일@gmail.com'));   -- ← 여기를 고칩니다
+  admin_email text := lower(trim('여기에-내-aiep-메일'));   -- ← 여기를 고칩니다
 begin
   if admin_email like '여기에-%' or admin_email not like '%_@_%' then
     raise exception '관리자 메일을 내 구글 메일로 바꾼 뒤 다시 실행해 주세요';
