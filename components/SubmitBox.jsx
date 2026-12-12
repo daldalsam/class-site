@@ -16,7 +16,7 @@ function friendlyError(error) {
   const code = error?.code || "";
   const text = `${error?.message || ""} ${error?.details || ""}`;
   if (code === "42501" || /row-level security|permission denied/i.test(text)) {
-    return "지금은 제출을 받지 않아요. 선생님께 여쭤보세요.";
+    return "제출이 막혀 있어요. 선생님께 여쭤보세요. (선생님: 견본 SQL ①을 실행했는지, ③으로 닫지 않았는지 확인해 주세요)";
   }
   if (code === "42P01" || code === "PGRST205" || /does not exist|schema cache/i.test(text)) {
     return "제출 표가 아직 없어요. (선생님: 견본 SQL ①을 실행했는지 확인해 주세요)";

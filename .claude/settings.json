@@ -5,6 +5,7 @@
       "Bash(npm run dev)",
       "Bash(npm run dev *)",
       "Bash(git init)",
+      "Bash(git init *)",
       "Bash(git branch -M main)",
       "Bash(git remote add origin *)",
       "Bash(git config user.name *)",

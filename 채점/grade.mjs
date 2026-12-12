@@ -8,7 +8,7 @@
 //    node 채점/grade.mjs --yes       채점하기
 //  고를 것
 //    --file 채점/답안-2027-01-22.csv  답안 파일(없으면 채점 폴더의 가장 새 「답안…csv」, 그것도 없으면 견본-답안.csv)
-//    --model claude-sonnet-5-5         모델(없으면 claude-haiku-5-5 — 가장 쌈)
+//    --model claude-sonnet-5-5         모델(없으면 claude-haiku-5-5 — 가장 쌈). 결과는 「결과-모델-답안….csv」에 따로
 //    --limit 5                         앞에서 5개만 채점
 //    --rubric 채점/채점-기준.md         채점 기준 파일
 //
@@ -315,7 +315,8 @@ const cache = loadCache();
 const pending = answers.filter((a) => !cache[cacheKey(model, rubric, a.answer)]);
 const limit = args.limit ? Math.max(0, parseInt(args.limit, 10) || 0) : pending.length;
 const todo = pending.slice(0, limit);
-const outFile = join(HERE, `결과-${basename(answerFile)}`);
+// 기본이 아닌 모델로 채점하면 결과 파일 이름에 모델을 붙입니다(기본 모델의 결과를 덮어쓰지 않게).
+const outFile = join(HERE, model === DEFAULT_MODEL ? `결과-${basename(answerFile)}` : `결과-${model}-${basename(answerFile)}`);
 
 console.log("");
 console.log(`답안 파일 : ${basename(answerFile)}`);
