@@ -29,6 +29,7 @@ end $$;
 -- 3. 「지금 로그인한 사람이 관리자인가?」에 답하는 함수
 --    구글로 로그인했거나 메일로 받은 숫자(또는 링크)로 로그인했고, 그 메일이 관리자 명단에 있으면 「예」
 --    (비밀번호 로그인은 넣지 않습니다 — 메일 주인인지 확인하지 않은 채 들어올 수 있어서)
+--    (구글 말고 다른 로그인(예: GitHub)을 Supabase에서 켜면 그것도 「oauth」로 통과합니다. 켜기 전에 이 함수를 다시 봅니다)
 create or replace function public.is_admin()
 returns boolean
 language sql
