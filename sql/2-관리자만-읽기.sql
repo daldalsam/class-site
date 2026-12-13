@@ -27,7 +27,8 @@ begin
 end $$;
 
 -- 3. 「지금 로그인한 사람이 관리자인가?」에 답하는 함수
---    구글로 로그인했고, 그 메일이 관리자 명단에 있으면 「예」
+--    구글로 로그인했거나 메일로 받은 숫자(또는 링크)로 로그인했고, 그 메일이 관리자 명단에 있으면 「예」
+--    (비밀번호 로그인은 넣지 않습니다 — 메일 주인인지 확인하지 않은 채 들어올 수 있어서)
 create or replace function public.is_admin()
 returns boolean
 language sql
@@ -35,7 +36,16 @@ stable
 security definer
 set search_path = ''
 as $$
-  select coalesce(auth.jwt() -> 'app_metadata' ->> 'provider', '') = 'google'
+  select (
+           coalesce(auth.jwt() -> 'app_metadata' ->> 'provider', '') = 'google'
+           or exists (
+             select 1
+             from jsonb_array_elements(
+               case when jsonb_typeof(auth.jwt() -> 'amr') = 'array' then auth.jwt() -> 'amr' else '[]'::jsonb end
+             ) as m(item)
+             where m.item ->> 'method' in ('oauth', 'otp', 'magiclink', 'email/signup')
+           )
+         )
      and exists (
        select 1 from public.admins a
        where a.email = lower(coalesce(auth.jwt() ->> 'email', ''))

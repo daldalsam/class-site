@@ -1,11 +1,13 @@
 "use client";
 // 교사 화면 — 구글 로그인 → (관리자면) 답안 목록 → CSV 내려받기
+// 구글 로그인을 쓸 수 없으면 「메일로 받은 숫자로 로그인」(components/EmailCodeLogin.jsx)으로 들어옵니다.
 // 누가 관리자인지는 DB(견본 SQL ②의 관리자 명단)가 정합니다. 이 파일에는 메일을 넣지 않습니다.
 // 답안을 지우는 버튼은 두지 않습니다. 지울 때는 sql/세어-보고-지우기.sql 꼴로 SQL 편집기에서 합니다.
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { getSupabase, getConnectionState } from "@/lib/supabase";
 import ConnectionNotice from "@/components/ConnectionNotice";
+import EmailCodeLogin from "@/components/EmailCodeLogin";
 import { toCsv, downloadCsv, formatKst, safeFileName } from "@/lib/csv";
 
 // 주소창의 로그인 흔적(?code=…)을 지웁니다.
@@ -132,7 +134,10 @@ export default function TeacherPage() {
       {phase === "loading" && <p>확인하는 중…</p>}
 
       {phase === "signed-out" && (
-        <button onClick={signIn}>구글 계정으로 로그인</button>
+        <>
+          <button onClick={signIn}>구글 계정으로 로그인</button>
+          <EmailCodeLogin />
+        </>
       )}
 
       {phase === "checking" && <p>관리자인지 확인하는 중…</p>}

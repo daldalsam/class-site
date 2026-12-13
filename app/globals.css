@@ -96,6 +96,10 @@ button.secondary { background: #fff; color: var(--color-accent); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
+/* ── 교사 화면: 메일로 받은 숫자로 로그인(작게) ── */
+.email-code { margin-top: 16px; font-size: 0.9em; }
+.email-code summary { color: var(--color-muted); cursor: pointer; }
+
 /* ── 제출 칸 ── */
 .submit-box { border: 1px solid var(--color-line); border-radius: var(--radius); padding: 12px 16px; margin: 12px 0; }
 .question { font-weight: 600; }
