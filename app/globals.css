@@ -56,6 +56,7 @@ button, input, textarea, select { font: inherit; }
 .main { flex: 1; min-width: 0; padding: 24px 32px 48px; position: relative; max-width: 900px; }
 .teacher-link { position: absolute; top: 10px; right: 16px; font-size: 0.8em; }
 .teacher-link a { color: var(--color-muted); text-decoration: none; opacity: 0.7; }
+.teacher-link a + a { margin-left: 12px; }
 
 /* 휴대폰처럼 좁은 화면: 메뉴를 위로 */
 @media (max-width: 720px) {
@@ -72,6 +73,7 @@ button, input, textarea, select { font: inherit; }
 .ok { color: var(--color-ok); }
 .error { color: var(--color-error); }
 .muted { color: var(--color-muted); }
+.small { font-size: 0.85em; }
 
 /* ── 입력 · 버튼 ── */
 .field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
@@ -114,3 +116,13 @@ th { background: var(--color-side); font-weight: 600; }
 .timer-display { font-size: clamp(64px, 18vw, 180px); font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; margin: 10px 0; }
 .timer-display.done { color: var(--color-error); }
 .timer-buttons { justify-content: center; }
+
+/* ── 교사 화면: 채점 ── */
+.panel { border: 1px solid var(--color-line); border-radius: var(--radius); padding: 10px 14px; margin: 10px 0; }
+.panel summary { cursor: pointer; font-weight: 600; }
+.wide { width: 100%; box-sizing: border-box; margin: 8px 0; }
+.grade-cell, .grade-edit { min-width: 9em; }
+.grade-cell p, .grade-edit p { margin: 4px 0; }
+.small-button { font-size: 0.85em; padding: 3px 9px; }
+.alt { opacity: 0.6; }
+.alt:hover { opacity: 1; }

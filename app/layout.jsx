@@ -16,6 +16,7 @@ export default function RootLayout({ children }) {
           <SideMenu />
           <main className="main">
             <div className="teacher-link">
+              <Link href="/student">학생 로그인</Link>
               <Link href="/teacher">선생님</Link>
             </div>
             {children}

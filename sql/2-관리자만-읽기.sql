@@ -6,6 +6,7 @@
 -- 관리자 메일은 이곳(DB)에만 넣습니다. 이 파일을 고쳐 저장소에 올리지 않습니다
 -- (SQL Editor에서만 바꾸고, 이 파일은 그대로 둡니다).
 -- 관리자를 더하려면 2번만 메일을 바꿔 다시 실행하면 됩니다.
+-- 로그인한 학생(테스트 학생 계정 등)은 자기가 낸 답만 읽습니다(5번).
 -- ─────────────────────────────────────────────
 
 -- 1. 관리자 명단 표 — 화면에서는 아무도 읽지 못합니다.
@@ -28,7 +29,8 @@ end $$;
 
 -- 3. 「지금 로그인한 사람이 관리자인가?」에 답하는 함수
 --    구글로 로그인했거나 메일로 받은 숫자(또는 링크)로 로그인했고, 그 메일이 관리자 명단에 있으면 「예」
---    (비밀번호 로그인은 넣지 않습니다 — 메일 주인인지 확인하지 않은 채 들어올 수 있어서)
+--    (비밀번호 로그인은 넣지 않습니다 — 메일 주인인지 확인하지 않은 채 들어올 수 있어서.
+--     그래서 아이디 · 비밀번호로 들어오는 학생 계정은 관리자 명단에 있어도 관리자가 되지 않습니다)
 --    (구글 말고 다른 로그인(예: GitHub)을 Supabase에서 켜면 그것도 「oauth」로 통과합니다. 켜기 전에 이 함수를 다시 봅니다)
 create or replace function public.is_admin()
 returns boolean
@@ -61,3 +63,17 @@ drop policy if exists "관리자만 읽기" on public.submissions;
 create policy "관리자만 읽기" on public.submissions
   for select to authenticated
   using ((select public.is_admin()));
+
+-- 5. 로그인한 학생은 자기가 낸 답만 읽습니다. 남의 답은 보이지 않습니다.
+--    (견본 SQL ①의 계정 칸으로 가립니다. 로그인 없이 낸 답은 계정이 비어 있어 학생 누구에게도 보이지 않습니다)
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'submissions' and column_name = 'user_id') then
+    raise exception '제출 표에 계정 칸이 없어요. 견본 SQL ①을 한 번 더 실행한 뒤 이것을 다시 실행해 주세요';
+  end if;
+end $$;
+drop policy if exists "학생은 자기 것만 읽기" on public.submissions;
+create policy "학생은 자기 것만 읽기" on public.submissions
+  for select to authenticated
+  using (user_id = (select auth.uid()));

@@ -1,15 +1,19 @@
 -- ─────────────────────────────────────────────
--- 견본 SQL ④ 채점 표 — 「채점 업그레이드」에서 붙입니다(연수 중에는 쓰지 않음)
+-- 견본 SQL ④ 채점 표와 채점 기준 — AI 채점을 쓸 때 붙입니다
 --
 -- 쓰는 법: 견본 SQL ①②를 먼저 실행한 뒤, SQL Editor에 이 파일 전체를 붙여 넣고 → Run.
---          「Success」가 나오면 됩니다. 여러 번 실행해도 괜찮습니다(있는 채점은 그대로).
+--          「Success」가 나오면 됩니다. 여러 번 실행해도 괜찮습니다(있는 채점 · 채점 기준은 그대로).
 --
--- 제출 하나에 채점 한 줄입니다. 관리자만 읽습니다.
--- 표에 바로 쓰지 못하고, 아래 세 함수로만 씁니다(확정한 점수가 덮이지 않게).
+-- 채점 표: 제출 하나에 채점 한 줄. 채점 기준 표: 콘텐츠 하나에 기준 하나. 둘 다 관리자만 읽습니다.
+-- 표에 바로 쓰지 못하고, 아래 함수로만 씁니다(확정한 점수가 덮이지 않게).
 --   grade_upload(items)           AI 채점 결과를 「초안」으로 올림. 확정한 줄은 건드리지 않음
+--                                 (교사 화면 「AI 채점」의 서버 함수, 「채점 결과 올리기」가 부름)
 --   grade_confirm(제출번호, 점수, 피드백)   점수 · 피드백을 확정(확정한 줄을 다시 확정하면 고침)
 --   grade_unconfirm(제출번호)        확정 풀기 — 확정한 점수 · 피드백을 지우고 AI 초안으로 되돌림
--- 화면에서 부르는 법: supabase.rpc("grade_upload", { items: [...] }) — 로그인한 관리자만 됩니다.
+--   rubric_save(콘텐츠, 기준, 만점)    채점 기준 저장(교사 화면 「채점 기준」)
+--   grade_release(콘텐츠, 켜기)        확정 점수 · 피드백을 로그인한 학생에게 보일지(처음에는 꺼짐)
+--   my_grades()                    로그인한 학생이 자기 확정 점수를 봄(보이기를 켠 콘텐츠만)
+-- 화면에서 부르는 법: supabase.rpc("grade_upload", { items: [...] }) — my_grades 말고는 로그인한 관리자만 됩니다.
 -- 채점 표를 지울 때는 sql/세어-보고-지우기.sql의 「채점」 덩이를 씁니다.
 -- ─────────────────────────────────────────────
 
@@ -200,10 +204,124 @@ begin
 end;
 $$;
 
--- 6. 함수 권한: 로그인한 사람만 부를 수 있고, 함수 안에서 관리자인지 다시 봅니다.
+-- 6. 채점 기준 표: 콘텐츠 하나에 기준 하나. 관리자만 읽습니다(모범 답이 들어도 학생에게 보이지 않음).
+--    AI 채점 서버 함수가 이 기준을 읽어 전북AI에 보냅니다.
+create table if not exists public.rubrics (
+  content          text primary key check (char_length(content) between 1 and 100),  -- 콘텐츠 이름(제출 표의 콘텐츠 이름과 같게)
+  rubric           text not null check (char_length(rubric) between 1 and 8000),     -- 채점 기준 글(AI에게 그대로 감)
+  max_score        integer not null check (max_score between 1 and 100),             -- 만점
+  show_to_students boolean not null default false,                                   -- 확정 점수 · 피드백을 학생에게 보일까(처음에는 꺼짐)
+  updated_at       timestamptz not null default now()                                 -- 기준을 고친 때(이보다 먼저 채점한 초안은 다시 채점함)
+);
+
+comment on table public.rubrics is '채점 기준: 콘텐츠마다 하나. 관리자만 읽고, 쓰기는 rubric_save · grade_release로만';
+
+alter table public.rubrics enable row level security;
+revoke all on table public.rubrics from anon, authenticated;
+grant select on table public.rubrics to authenticated;
+
+drop policy if exists "관리자만 읽기" on public.rubrics;
+create policy "관리자만 읽기" on public.rubrics
+  for select to authenticated
+  using ((select public.is_admin()));
+
+-- 견본 기준(첫 값) — 예시 콘텐츠 「글자도 숫자예요」. 채점/채점-기준.md와 같은 글입니다. 이미 있으면 그대로 둡니다.
+insert into public.rubrics (content, rubric, max_score)
+values ('글자도 숫자예요', $rubric$- 문제: 컴퓨터가 글자를 숫자로 바꾸어 저장하는 까닭을 한두 줄로 써 보세요.
+
+## 점수 주는 법
+
+- 글자마다 정해진 번호(문자 코드)가 있다는 것을 썼으면 1점
+- 컴퓨터는 0과 1(숫자)로만 저장하고 처리한다는 것을 썼으면 1점
+- 모두 같은 약속(표준 — 아스키 코드, 유니코드 등)을 써야 다른 컴퓨터에서도 같은 글자로 보인다는 것을 썼으면 1점
+- 맞춤법은 점수에 넣지 않습니다.
+
+## 피드백
+
+- 학생에게 직접 말하듯 존댓말로 두 문장 안에
+- 잘한 점 하나, 더하면 좋을 점 하나$rubric$, 3)
+on conflict (content) do nothing;
+
+-- 7. 채점 기준 저장 — 기준 글이나 만점이 바뀌면 「고친 때」가 새로 찍혀, 그 전에 채점한 초안을 다시 채점합니다.
+create or replace function public.rubric_save(p_content text, p_rubric text, p_max_score integer)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception '관리자만 채점 기준을 고칠 수 있어요';
+  end if;
+  if char_length(trim(coalesce(p_content, ''))) not between 1 and 100 then
+    raise exception '콘텐츠 이름을 1~100자로 넣어 주세요';
+  end if;
+  if char_length(trim(coalesce(p_rubric, ''))) not between 1 and 8000 then
+    raise exception '채점 기준을 1~8000자로 써 주세요';
+  end if;
+  if p_max_score is null or p_max_score not between 1 and 100 then
+    raise exception '만점을 1부터 100까지로 넣어 주세요';
+  end if;
+
+  insert into public.rubrics as r (content, rubric, max_score, updated_at)
+  values (trim(p_content), trim(p_rubric), p_max_score, now())
+  on conflict (content) do update
+    set rubric = excluded.rubric,
+        max_score = excluded.max_score,
+        updated_at = case
+          when r.rubric is distinct from excluded.rubric or r.max_score <> excluded.max_score then now()
+          else r.updated_at
+        end;
+end;
+$$;
+
+-- 8. 학생에게 보이기 켜기 · 끄기 — 켜면 로그인한 학생이 그 콘텐츠의 자기 확정 점수 · 피드백을 봅니다.
+create or replace function public.grade_release(p_content text, p_show boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception '관리자만 바꿀 수 있어요';
+  end if;
+  update public.rubrics set show_to_students = coalesce(p_show, false) where content = p_content;
+  if not found then
+    raise exception '「%」의 채점 기준을 먼저 저장해 주세요', p_content;
+  end if;
+end;
+$$;
+
+-- 9. 학생이 자기 점수 보기 — 로그인한 학생이 낸 답 가운데, 교사가 확정했고 「학생에게 보이기」를 켠 콘텐츠의 것만.
+--    AI 초안 · 다른 후보 · 남의 점수는 보이지 않습니다.
+create or replace function public.my_grades()
+returns table (submission_id bigint, score integer, max_score integer, feedback text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select g.submission_id, g.final_score, r.max_score, g.final_feedback
+  from public.grades g
+  join public.submissions s on s.id = g.submission_id
+  join public.rubrics r on r.content = s.content
+  where (select auth.uid()) is not null
+    and s.user_id = (select auth.uid())
+    and g.status = '확정'
+    and r.show_to_students;
+$$;
+
+-- 10. 함수 권한: 로그인한 사람만 부를 수 있고, 함수 안에서 관리자인지 다시 봅니다(my_grades는 자기 것만).
 revoke all on function public.grade_upload(jsonb) from public, anon;
 revoke all on function public.grade_confirm(bigint, integer, text) from public, anon;
 revoke all on function public.grade_unconfirm(bigint) from public, anon;
+revoke all on function public.rubric_save(text, text, integer) from public, anon;
+revoke all on function public.grade_release(text, boolean) from public, anon;
+revoke all on function public.my_grades() from public, anon;
 grant execute on function public.grade_upload(jsonb) to authenticated;
 grant execute on function public.grade_confirm(bigint, integer, text) to authenticated;
 grant execute on function public.grade_unconfirm(bigint) to authenticated;
+grant execute on function public.rubric_save(text, text, integer) to authenticated;
+grant execute on function public.grade_release(text, boolean) to authenticated;
+grant execute on function public.my_grades() to authenticated;
