@@ -1,9 +1,10 @@
 -- ─────────────────────────────────────────────
--- 견본 SQL ① 제출 표 만들기 — 학생은 「쓰기만」
+-- 견본 SQL ① 제출 표 만들기 — 학생은 「쓰기만」 + 자동 깨우기 함수
 --
 -- 쓰는 법: Supabase 대시보드 → SQL Editor → 이 파일 전체를 붙여 넣고 → Run
 --          「Success」가 나오면 됩니다. 여러 번 실행해도 괜찮습니다(있는 표와 답은 그대로).
 -- 읽기는 견본 SQL ②에서 관리자(모두)와 로그인한 학생(자기 것만)에게 엽니다.
+-- 맨 아래 6번은 Supabase가 쉬는 동안 멈추지 않게 하는 「자동 깨우기」 함수입니다.
 -- ─────────────────────────────────────────────
 
 -- 1. 제출 표: 한 줄이 학생 제출 하나입니다. 이름 칸은 없습니다.
@@ -38,3 +39,37 @@ drop policy if exists "누구나 쓰기만" on public.submissions;
 create policy "누구나 쓰기만" on public.submissions
   for insert to anon, authenticated
   with check (char_length(trim(student)) > 0 and char_length(trim(answer)) > 0);
+
+-- 6. 자동 깨우기: 무료 Supabase 프로젝트는 1주 동안 쓰지 않으면 멈춥니다(방학 · 시험 기간 등).
+--    GitHub 예약(.github/workflows/keepalive.yml)이 6시간마다 아래 함수를 공개 키로 한 번 불러 깨워 둡니다.
+--    이 함수는 「마지막으로 깨운 때」 한 칸만 바꿉니다(자주 불러도 10분에 한 번만 씀). 학생 답은 읽지도 고치지도 않습니다.
+--    공개 키(로그인 안 한 사람)로 부를 수 있는 함수는 이것 하나입니다. 견본 SQL ③ · ⑤를 실행해도 깨우기는 그대로 돕니다.
+create table if not exists public.keepalive (
+  id       integer primary key default 1 check (id = 1),   -- 한 줄뿐
+  beat_at  timestamptz not null default now()               -- 마지막으로 깨운 때
+);
+
+comment on table public.keepalive is '자동 깨우기: 마지막으로 깨운 때 한 칸(GitHub 예약이 6시간마다 바꿈)';
+
+alter table public.keepalive enable row level security;      -- 정책이 없어 화면에서는 읽지도 쓰지도 못함
+revoke all on table public.keepalive from anon, authenticated;
+
+create or replace function public.keepalive_beat()
+returns timestamptz
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  last_beat timestamptz;
+begin
+  insert into public.keepalive as k (id, beat_at) values (1, now())
+    on conflict (id) do update set beat_at = excluded.beat_at
+    where k.beat_at < now() - interval '10 minutes';
+  select k.beat_at into last_beat from public.keepalive as k where k.id = 1;
+  return last_beat;
+end;
+$$;
+
+revoke all on function public.keepalive_beat() from public, authenticated;
+grant execute on function public.keepalive_beat() to anon;

@@ -1,0 +1,83 @@
+# Supabase 자동 깨우기
+# 무료 Supabase 프로젝트는 1주 동안 쓰지 않으면 멈춥니다(방학 · 시험 기간 등). 멈추면 학생 제출과 교사 화면이 안 됩니다.
+# 이 예약이 6시간마다 견본 SQL ①의 깨우기 함수(keepalive_beat)를 한 번 불러 깨워 둡니다.
+# - 주소와 공개 키는 site.config.js에서 읽습니다. 비밀 키 · GitHub 비밀 값은 쓰지 않습니다.
+# - 결과 보기: GitHub 저장소 「Actions」 탭 → 「Supabase 자동 깨우기」. 초록 체크와 「Supabase 깨움 ✓」.
+# - 바로 한 번 돌리기: 「Actions」 탭 → 「Supabase 자동 깨우기」 → 「Run workflow」 (Claude는 gh workflow run keepalive.yml)
+# - 끄기: 「Actions」 탭 → 「Supabase 자동 깨우기」 → 「…」 → 「Disable workflow」 (Claude는 gh workflow disable keepalive.yml)
+name: Supabase 자동 깨우기
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # 6시간마다 17분(세계 표준시) = 한국 시간 2:17 · 8:17 · 14:17 · 20:17. 붐비는 정각을 피함
+  workflow_dispatch:          # 손으로 한 번 돌리기(「Run workflow」 단추)
+
+permissions:
+  contents: read
+
+jobs:
+  wake:
+    # 강사의 배포판 저장소에서는 돌지 않습니다(연수생이 받아 올린 내 저장소에서만 돎).
+    if: github.repository != 'daldalsam/class-site'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Supabase 깨우기
+        run: |
+          node --input-type=module - <<'EOF'
+          import { readFileSync, appendFileSync } from "node:fs";
+
+          // 결과 한 줄을 기록(로그)과 「Actions」 요약 칸에 함께 남깁니다.
+          function report(level, line) {
+            console.log(`::${level}::${line}`);
+            if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`);
+          }
+          function fail(line) {
+            report("error", line);
+            process.exit(1);
+          }
+
+          const text = readFileSync("site.config.js", "utf8");
+          const pick = (name) =>
+            (text.match(new RegExp(name + "\\s*:\\s*[\"'`]([^\"'`]*)[\"'`]")) || [])[1]?.trim() ?? "";
+          const url = pick("supabaseUrl").replace(/\/+$/, "");
+          const key = pick("supabasePublishableKey");
+
+          if (!url || !key) {
+            report("notice", "설정이 비어 있어 건너뜀 — site.config.js에 Supabase 주소와 공개 키를 넣고 올리면 다음 예약부터 깨워요.");
+            process.exit(0);
+          }
+          if (key.startsWith("sb_secret_")) {
+            fail("site.config.js에 비밀 키(sb_secret_…)가 들어 있어요. 공개 키(sb_publishable_…)로 바꾸고, 비밀 키는 Supabase에서 새로 만들어 주세요.");
+          }
+
+          let r;
+          try {
+            r = await fetch(`${url}/rest/v1/rpc/keepalive_beat`, {
+              method: "POST",
+              headers: { apikey: key, "Content-Type": "application/json" },
+              body: "{}",
+              signal: AbortSignal.timeout(30000),
+            });
+          } catch (e) {
+            fail(`Supabase에 닿지 못했어요(${e.name}). site.config.js의 Supabase 주소를 확인해 주세요. 주소가 맞으면 다음 예약 때 다시 해요.`);
+          }
+
+          if (r.ok) {
+            const at = await r.json().catch(() => null);
+            const kst = at ? new Date(at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : "";
+            report("notice", `Supabase 깨움 ✓${kst ? ` (마지막으로 깨운 때 ${kst})` : ""}`);
+            process.exit(0);
+          }
+
+          const body = (await r.text().catch(() => "")).slice(0, 300);
+          if (r.status === 404 || body.includes("PGRST202")) {
+            fail("깨우기 함수가 아직 없어요. Supabase SQL Editor에서 견본 SQL ①(sql/1-제출-표와-쓰기만.sql)을 다시 실행해 주세요.");
+          }
+          if (r.status === 401 || r.status === 403) {
+            fail("공개 키가 맞지 않거나 깨우기 함수를 부를 권한이 없어요. site.config.js의 공개 키를 확인하고, 견본 SQL ①을 다시 실행해 주세요.");
+          }
+          fail(`Supabase가 ${r.status}로 답했어요. 프로젝트가 멈췄으면 Supabase 대시보드에서 다시 켜 주세요. (${body})`);
+          EOF
