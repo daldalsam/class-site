@@ -18,7 +18,8 @@
       "Bash(gh auth status)",
       "Bash(gh auth setup-git)",
       "Bash(gh api user)",
-      "Bash(gh repo view *)"
+      "Bash(gh repo view *)",
+      "Bash(node sql/클립보드에-담기.mjs *)"
     ],
     "ask": [
       "Bash(git push *--force*)",
