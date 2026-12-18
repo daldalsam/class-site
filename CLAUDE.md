@@ -1,4 +1,4 @@
-이 저장소는 공개다. 비밀 키 · 비밀번호 · 학생 이름은 파일에 넣지 않는다.
+내 저장소는 비공개지만, 올린 것은 공개된다고 보고 — 정답 · 비밀번호 · 학생 이름 · 비밀 키를 넣지 않는다.
 
 # 수업 사이트 — 앱 설명서
 
@@ -7,7 +7,7 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 
 ## 이 사이트에 대해
 
-선생님이 채우는 칸입니다. 비어 있으면 그대로 둡니다. 공개 저장소라 학교 이름은 적지 않습니다.
+선생님이 채우는 칸입니다. 비어 있으면 그대로 둡니다. 올린 것은 공개된다고 보고 학교 이름은 적지 않습니다.
 
 - 학교급:
 - 과목:
@@ -75,7 +75,9 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 - 6차시에 Vercel 주소를 받으면 「내 사이트 주소」에 적습니다(구글 로그인 차시의 돌아올 주소에 씀).
 - 진행 기록에는 키 · 비밀번호 · 메일(aiep 메일 · 개인 메일)을 적지 않습니다.
 
-## 지킬 것 — 공개 저장소
+## 지킬 것 — 올린 것은 공개된다고 보고
+
+내 저장소는 비공개(3차시에 `--private`로 만듦)입니다. 그래도 `site.config.js`의 값은 사이트를 여는 누구나 볼 수 있고, 저장소를 나중에 공개로 바꾸거나 남을 초대할 수도 있습니다. 그래서 올린 것은 공개된다고 보고 아래를 지킵니다.
 
 1. 비밀 키 · 비밀번호 · 학생 이름 · 시험 정답 · 메일(aiep 메일 · 개인 메일)은 **파일에 넣지 않습니다.**
 2. **Supabase 키는 공개 키만** 받습니다(`sb_publishable_…`). `sb_secret_`로 시작하는 키(비밀 키)는 받지 않고, 파일에도 쓰지 않고, 「비밀 키예요. 대시보드에서 공개 키(sb_publishable_…)를 복사해 주세요」라고 다시 달라고 합니다.
@@ -108,6 +110,7 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 | AI 채점 서버 코드 · AI에게 주는 지시 | `app/api/grade/route.js` · `lib/grading.mjs` |
 | 견본 SQL(Supabase SQL 편집기에 붙여 넣는 것) · 「반영해」 도구 | `sql/` · `sql/클립보드에-담기.mjs` |
 | 채점(앱 안 채점 · 채점 프로그램) | `채점/` — `채점/사용법.md` |
+| Supabase 자동 깨우기(6시간마다) | `.github/workflows/keepalive.yml` · 견본 SQL ① 6번(`keepalive_beat`) — 아래 「Supabase 자동 깨우기」 |
 | 단계 파일 · 진행 기록 | `steps/` |
 
 - 학생 제출은 모두 Supabase의 `submissions` 표 하나에 들어가고 `content` 칸(콘텐츠 이름)으로 나뉩니다. 새 콘텐츠 · 도구에 제출을 붙일 때 SQL을 더 쓰지 않습니다. 로그인한 학생이 내면 계정(`user_id`)이 저절로 붙습니다.
@@ -120,6 +123,7 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 - 화면은 브라우저에서 돕니다(파일 맨 위 `"use client"`). **서버 코드(`app/api`, 서버 액션, 미들웨어)는 새로 만들지 않습니다.** 데이터는 브라우저에서 Supabase로 바로 주고받습니다.
   - 예외는 AI 채점 하나(`app/api/grade/route.js`)뿐입니다 — 전북AI 키를 브라우저에 보내지 않으려고 둡니다. 고칠 때도 관리자 확인(로그인 토큰 → `is_admin`)과 「채점 기준과 답만 보냄」을 지키고, Supabase 비밀 키는 쓰지 않습니다.
   - 몇 초마다 저절로 다시 읽는 화면(자동 새로 고침)은 만들지 않습니다. 「새로 고침」 버튼으로 둡니다.
+  - GitHub 예약(`.github/workflows/`)도 새로 만들지 않습니다. 있는 것은 Supabase 자동 깨우기(`keepalive.yml`) 하나뿐입니다(GitHub 무료 사용량을 아끼려고).
 - 새 표가 필요해 보이면 만들기 전에 먼저 묻습니다. 학생 답은 `submissions` 표 하나로 받습니다.
 - **DB를 바꿀 때는 파일 먼저**: 표 · 권한 · 함수를 바꾸는 SQL은 먼저 `sql/`에 파일로 만들고, 그 파일을 반영합니다(무엇을 바꿨는지 저장소에 남게). Claude는 Supabase에 직접 잇지 않습니다(MCP · Supabase CLI를 쓰지 않음).
 - **「반영해」**(예: 「견본 SQL ④ 반영해」): `node sql/클립보드에-담기.mjs 4 --open`으로 그 파일을 클립보드에 담고 SQL Editor를 엽니다(이미 열려 있으면 `--open`을 뺌). 선생님이 붙여 넣고(Ctrl+V · 맥 ⌘V) Run을 누른 뒤 결과를 알려 주면, 「Success」인지 보고 오류면 왜 났는지 먼저 설명합니다.
@@ -132,9 +136,29 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 ## 올리기(GitHub)
 
 - 「올려 줘」는 `git add` → `git commit`(한국어 한 줄) → `git push`입니다. 올린 뒤 저장소 페이지에서 확인할 것을 알려 드립니다. Vercel에 이어져 있으면 1~2분 뒤 사이트가 바뀝니다.
-- 처음 올릴 때(3차시)는 GitHub CLI(`gh`)로 잇고, 공개 저장소도 Claude가 만듭니다. 자세한 차례는 단계 파일 `steps/GitHub에-올리기.md`의 「Claude에게 — 안내 순서」를 따릅니다.
-  1. `gh --version`(없으면 설치) → `gh auth status` → `gh auth login --hostname github.com --git-protocol https --web`을 **백그라운드로** 켜고, 나온 8자리 숫자와 `https://github.com/login/device`를 알려 드립니다. 선생님이 숫자를 넣고 승인하면 `gh auth setup-git`.
+- 처음 올릴 때(3차시)는 GitHub CLI(`gh`)로 잇고, 비공개 저장소도 Claude가 만듭니다. 자세한 차례는 단계 파일 `steps/GitHub에-올리기.md`의 「Claude에게 — 안내 순서」를 따릅니다.
+  1. `gh --version`(없으면 설치) → `gh auth status` → `gh auth login --hostname github.com --git-protocol https --web --scopes workflow`를 **백그라운드로** 켜고, 나온 8자리 숫자와 `https://github.com/login/device`를 알려 드립니다. 선생님이 숫자를 넣고 승인하면 `gh auth setup-git`.
+     - `--scopes workflow`는 자동 깨우기 예약 파일(`.github/workflows/`)을 올리는 데 필요한 권한입니다. 없으면 올리기가 「…without `workflow` scope」로 거절됩니다.
+     - 이미 로그인돼 있는데 `gh auth status`의 권한(Token scopes)에 `workflow`가 없으면 `gh auth refresh --hostname github.com --scopes workflow`를 백그라운드로 켜고, 숫자 승인은 선생님이 합니다.
   2. 이 폴더가 Git 저장소가 아니면 `git init`(가지 이름 `main`). 이름 · 메일은 **이 저장소에만** 설정합니다(`git config user.name`, `git config user.email`). 메일은 `gh api user`의 `id` · `login`으로 만든 숨김 주소 `<id>+<login>@users.noreply.github.com`을 씁니다(aiep 메일 · 개인 메일은 쓰지 않음).
-  3. 저장 기록을 남기고 `gh repo create class-site --public --source . --remote origin --push`. 내 계정에 `class-site`가 이미 있으면 덮어쓰지 않고 `class-site2`로 만들지 묻습니다.
+  3. 저장 기록을 남기고 `gh repo create class-site --private --source . --remote origin --push`. 내 계정에 `class-site`가 이미 있으면 덮어쓰지 않고 `class-site2`로 만들지 묻습니다.
 - 설치 창 · 승인 · 맥 암호는 선생님이 직접 합니다. 비밀번호 · 토큰은 대화창으로 받지 않습니다.
-- 윈도우에서 GitHub CLI 설치가 끝내 안 되면: 선생님이 github.com에서 빈 공개 저장소를 만들어 주소와 숨김 메일(Settings → Emails)을 주면 `git remote add origin <주소>` → `git push`. 뜨는 로그인 창(「Sign in with your browser」 → 「Authorize」)은 선생님이 직접 승인합니다.
+- 윈도우에서 GitHub CLI 설치가 끝내 안 되면: 선생님이 github.com에서 빈 비공개(Private) 저장소를 만들어 주소와 숨김 메일(Settings → Emails)을 주면 `git remote add origin <주소>` → `git push`. 뜨는 로그인 창(「Sign in with your browser」 → 「Authorize」)은 선생님이 직접 승인합니다.
+
+## Supabase 자동 깨우기
+
+선생님이 「자동 깨우기 설명해 줘」라고 하면 아래를 쉬운 말로 짧게 설명합니다.
+
+- **왜**: 무료 Supabase 프로젝트는 1주 동안 쓰지 않으면 멈춥니다(방학 · 시험 기간 등). 멈추면 학생 제출 · 학생 로그인 · 교사 화면이 안 되고, 선생님이 Supabase 대시보드에서 직접 다시 켜야 합니다.
+- **어떻게**: GitHub 예약 `.github/workflows/keepalive.yml`이 6시간마다(한국 시간 2:17 · 8:17 · 14:17 · 20:17) GitHub 서버에서 돌며, `site.config.js`의 주소 · 공개 키로 견본 SQL ①의 깨우기 함수 `keepalive_beat()`를 한 번 부릅니다. 함수는 `keepalive` 표의 「마지막으로 깨운 때」 한 칸만 바꿉니다(학생 답은 읽지도 고치지도 않음). 비밀 키 · GitHub 비밀 값은 쓰지 않습니다.
+  - 예약은 GitHub에 올라간 파일을 읽습니다. 주소 · 공개 키를 넣은 `site.config.js`를 올려야 깨우기가 시작됩니다(그 전에는 「설정이 비어 있어 건너뜀」으로 끝남).
+  - 깨우기 함수는 견본 SQL ①이 만듭니다. ③ · ⑤를 실행해도 그대로 돕니다.
+- **확인**(견본 SQL ①을 반영하고 주소 · 공개 키를 올린 뒤): Claude가 `gh workflow run keepalive.yml`로 한 번 돌리고, 30초쯤 뒤 `gh run list --workflow keepalive.yml --limit 1`로 결과를 봅니다. 선생님께는 GitHub 저장소 「Actions」 탭 → 「Supabase 자동 깨우기」에서 초록 체크와 「Supabase 깨움 ✓」을 보시라고 합니다.
+- **실패하면**: 빨간 X가 뜨고, GitHub가 보통 메일로 알립니다. Claude가 `gh run view <번호> --log-failed`로 기록을 읽고 까닭부터 설명합니다.
+  - 「깨우기 함수가 아직 없어요」 → 견본 SQL ① 반영
+  - 「공개 키가 맞지 않거나 …」 → `site.config.js`의 공개 키를 보고, 견본 SQL ①을 다시 반영
+  - 「Supabase가 …로 답했어요」 → 프로젝트가 멈췄으면 대시보드에서 다시 켜기
+  - 예약은 GitHub가 붐비면 늦거나 한 번쯤 빠질 수 있습니다. 6시간마다라 괜찮습니다.
+- **끄기**: 사이트를 더 쓰지 않으면 `gh workflow disable keepalive.yml`(다시 켜기 `gh workflow enable keepalive.yml`). 선생님은 「Actions」 탭 → 「Supabase 자동 깨우기」 → 「…」 → 「Disable workflow」로도 끕니다. 끄면 1주 뒤 Supabase가 멈출 수 있습니다.
+- **쓰는 양**: 한 번에 1분 안팎, 한 달 130분 안팎입니다. GitHub 무료 계정의 비공개 저장소 사용량(한 달 약 2,000분) 안입니다. 저장소를 공개로 바꾸면, 60일 동안 저장소에 변화가 없을 때 GitHub가 예약을 저절로 끕니다(비공개는 그렇지 않음).
+- 예약 파일을 고칠 때도 비밀 키 · GitHub 비밀 값을 쓰지 않고, 공개 키로 깨우기 함수만 부릅니다.

@@ -2,7 +2,7 @@
 # main에 올릴 때마다 class-site.zip을 새로 만들어 릴리스 「배포판」(태그 zip)에 붙입니다.
 # 받는 주소: 이 저장소의 releases/latest/download/class-site.zip (늘 같음)
 # ZIP 안에는 맨 위 폴더가 없어, 「모두 압축 풀기」를 하면 class-site 폴더 하나만 생깁니다.
-# 이 파일과 .gitattributes는 ZIP에 들어가지 않습니다(.gitattributes의 export-ignore).
+# 이 파일과 .gitattributes는 ZIP에 들어가지 않습니다(.gitattributes의 export-ignore). 자동 깨우기 예약(keepalive.yml)은 들어갑니다.
 name: 배포판 ZIP
 
 on:

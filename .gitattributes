@@ -1,3 +1,4 @@
 # 연수생이 받는 ZIP(class-site.zip)에서 빼는 것 — 강사 저장소에서만 쓰는 ZIP 만들기 설정입니다.
-/.github export-ignore
+# 자동 깨우기 예약(.github/workflows/keepalive.yml)은 ZIP에 들어갑니다.
+/.github/workflows/zip.yml export-ignore
 /.gitattributes export-ignore
