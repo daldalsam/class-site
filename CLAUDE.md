@@ -150,7 +150,7 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 선생님이 「자동 깨우기 설명해 줘」라고 하면 아래를 쉬운 말로 짧게 설명합니다.
 
 - **왜**: 무료 Supabase 프로젝트는 1주 동안 쓰지 않으면 멈춥니다(방학 · 시험 기간 등). 멈추면 학생 제출 · 학생 로그인 · 교사 화면이 안 되고, 선생님이 Supabase 대시보드에서 직접 다시 켜야 합니다.
-- **어떻게**: GitHub 예약 `.github/workflows/keepalive.yml`이 6시간마다(한국 시간 2:17 · 8:17 · 14:17 · 20:17) GitHub 서버에서 돌며, `site.config.js`의 주소 · 공개 키로 견본 SQL ①의 깨우기 함수 `keepalive_beat()`를 한 번 부릅니다. 함수는 `keepalive` 표의 「마지막으로 깨운 때」 한 칸만 바꿉니다(학생 답은 읽지도 고치지도 않음). 비밀 키 · GitHub 비밀 값은 쓰지 않습니다.
+- **어떻게**: GitHub 예약 `.github/workflows/keepalive.yml`이 6시간마다(한국 시간 3:17 · 9:17 · 15:17 · 21:17) GitHub 서버에서 돌며, `site.config.js`의 주소 · 공개 키로 견본 SQL ①의 깨우기 함수 `keepalive_beat()`를 한 번 부릅니다. 함수는 `keepalive` 표의 「마지막으로 깨운 때」 한 칸만 바꿉니다(학생 답은 읽지도 고치지도 않음). 비밀 키 · GitHub 비밀 값은 쓰지 않습니다.
   - 예약은 GitHub에 올라간 파일을 읽습니다. 주소 · 공개 키를 넣은 `site.config.js`를 올려야 깨우기가 시작됩니다(그 전에는 「설정이 비어 있어 건너뜀」으로 끝남).
   - 깨우기 함수는 견본 SQL ①이 만듭니다. ③ · ⑤를 실행해도 그대로 돕니다.
 - **확인**(견본 SQL ①을 반영하고 주소 · 공개 키를 올린 뒤): Claude가 `gh workflow run keepalive.yml`로 한 번 돌리고, 30초쯤 뒤 `gh run list --workflow keepalive.yml --limit 1`로 결과를 봅니다. 선생님께는 GitHub 저장소 「Actions」 탭 → 「Supabase 자동 깨우기」에서 초록 체크와 「Supabase 깨움 ✓」을 보시라고 합니다.

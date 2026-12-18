@@ -27,7 +27,7 @@ Supabase는 공개 키(`sb_publishable_…`)만 `site.config.js`에 넣고, 전�
 ## Supabase 자동 깨우기
 
 무료 Supabase 프로젝트는 1주 동안 쓰지 않으면 멈춥니다(방학 · 시험 기간 등). 멈추면 학생 제출과 교사 화면이 안 되고, 대시보드에서 직접 다시 켜야 합니다.
-그래서 GitHub 예약 `.github/workflows/keepalive.yml`이 6시간마다(한국 시간 2:17 · 8:17 · 14:17 · 20:17) 견본 SQL ①의 깨우기 함수를 공개 키로 한 번 부릅니다. 함수는 「마지막으로 깨운 때」 한 칸만 바꿉니다.
+그래서 GitHub 예약 `.github/workflows/keepalive.yml`이 6시간마다(한국 시간 3:17 · 9:17 · 15:17 · 21:17) 견본 SQL ①의 깨우기 함수를 공개 키로 한 번 부릅니다. 함수는 「마지막으로 깨운 때」 한 칸만 바꿉니다.
 
 - 확인: GitHub 저장소 「Actions」 탭 → 「Supabase 자동 깨우기」에 초록 체크와 「Supabase 깨움 ✓」. 바로 해 보려면 「Run workflow」.
 - 실패하면: 빨간 X가 뜨고 GitHub가 메일을 보냅니다. 기록에 까닭이 한 줄로 있습니다(함수 없음 → 견본 SQL ① 다시, 키가 틀림, 프로젝트가 멈춤 → 대시보드에서 다시 켜기).
