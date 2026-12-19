@@ -84,6 +84,10 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 3. **전북AI 키와 구글 보안 비밀(client secret)은 대화창으로 받지 않습니다.** 붙여 넣으려 하면 말립니다. 대화창에 붙여졌으면 파일에 쓰지 말고 새로 만들라고 권합니다.
    - 전북AI 키: `.env.local`이 없으면 `.env.example`을 복사해 만든 뒤 메모장으로 열어 드립니다(윈도우 `notepad .env.local`, 맥 `open -e .env.local`). 선생님이 `JBAI_API_KEY=` 뒤에 붙여 넣고 저장합니다. Claude는 `.env.local`을 읽지 않고, 키가 들어갔는지는 `node 채점/grade.mjs --check`로 봅니다.
    - 앱 안 AI 채점의 키: 선생님이 Vercel 대시보드 → Settings → Environment Variables에 이름 `JBAI_API_KEY`로 직접 붙여 넣고 Redeploy합니다. 이름 앞에 `NEXT_PUBLIC_`을 붙이지 않습니다(붙이면 키가 학생 화면에 실려 나감). 들어갔는지는 교사 화면 「연결 확인」으로 봅니다.
+   - 앱 안 AI 채점이 Vercel에서 안 될 때(예비 길)는 이 차례로 안내합니다.
+     ① 내 컴퓨터에서 켠 사이트: `.env.local`에 키(위 전북AI 키 줄) → 사이트 껐다 켜기 → `http://localhost:3000/teacher`에서 같은 「연결 확인」 · 「AI 채점」.
+     ② 그래도 안 되면 채점 프로그램: `node 채점/grade.mjs` → 교사 화면 「채점 결과 올리기」(`채점/사용법.md`).
+     ③ 키가 아예 안 되면 Claude가 답안 CSV를 기준대로 직접 채점합니다(전북AI를 부르지 않음). **연수의 연습 답에만** 쓰고, 진짜 학생 답에는 쓰지 않습니다(학생 칸과 답이 그대로 AI로 감).
    - 구글 보안 비밀: Supabase 대시보드에만 붙여 넣습니다.
 4. **관리자 메일은 DB에만** 넣습니다(SQL 편집기에서 견본 SQL ②). 코드 · 설정 파일 · 진행 기록에는 넣지 않습니다.
 5. 학생에게 **이름을 받는 칸은 만들지 않습니다**(번호 · 별명, 또는 학생 계정 아이디만). 학생은 로그인 없이 내거나, 학생 계정(아이디 · 비밀번호, `app/student`)으로 로그인해 냅니다.
@@ -94,6 +98,7 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 6. AI(전북AI)에는 학생의 번호 · 별명 · 이름 · 계정을 보내지 않습니다. 채점할 때는 채점 기준과 답만 보냅니다(`lib/grading.mjs`).
 7. 올리기 전에 `.env.local` · 답안 · 결과 CSV가 올라가지 않는지 봅니다(`.gitignore`에 들어 있음).
 8. 학생 답을 지울 때는 지우기 전에 **몇 개가 지워지는지 먼저 세는** SQL을 드립니다(`sql/세어-보고-지우기.sql`). 사이트에 지우기 버튼은 만들지 않습니다.
+   - 실제 수업 전에 연수 때 낸 연습 답을 모두 비울 때는 같은 파일의 「제출 표 비우기」 덩이(7~9)를 씁니다. 진짜 학생 답이 들어오기 시작한 뒤에는 쓰지 않습니다.
 
 ## 사이트 짜임 — 늘 같은 곳을 고칩니다
 
@@ -110,7 +115,7 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 | AI 채점 서버 코드 · AI에게 주는 지시 | `app/api/grade/route.js` · `lib/grading.mjs` |
 | 견본 SQL(Supabase SQL 편집기에 붙여 넣는 것) · 「반영해」 도구 | `sql/` · `sql/클립보드에-담기.mjs` |
 | 채점(앱 안 채점 · 채점 프로그램) | `채점/` — `채점/사용법.md` |
-| Supabase 자동 깨우기(6시간마다) | `.github/workflows/keepalive.yml` · 견본 SQL ① 6번(`keepalive_beat`) — 아래 「Supabase 자동 깨우기」 |
+| Supabase 자동 깨우기(6시간마다) | `.github/workflows/keepalive.yml` · 견본 SQL ① 6번(`keepalive_beat`) · 그것만 떼어 둔 `sql/깨우기-함수만.sql` — 아래 「Supabase 자동 깨우기」 |
 | 단계 파일 · 진행 기록 | `steps/` |
 
 - 학생 제출은 모두 Supabase의 `submissions` 표 하나에 들어가고 `content` 칸(콘텐츠 이름)으로 나뉩니다. 새 콘텐츠 · 도구에 제출을 붙일 때 SQL을 더 쓰지 않습니다. 로그인한 학생이 내면 계정(`user_id`)이 저절로 붙습니다.
@@ -128,7 +133,9 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 - **DB를 바꿀 때는 파일 먼저**: 표 · 권한 · 함수를 바꾸는 SQL은 먼저 `sql/`에 파일로 만들고, 그 파일을 반영합니다(무엇을 바꿨는지 저장소에 남게). Claude는 Supabase에 직접 잇지 않습니다(MCP · Supabase CLI를 쓰지 않음).
 - **「반영해」**(예: 「견본 SQL ④ 반영해」): `node sql/클립보드에-담기.mjs 4 --open`으로 그 파일을 클립보드에 담고 SQL Editor를 엽니다(이미 열려 있으면 `--open`을 뺌). 선생님이 붙여 넣고(Ctrl+V · 맥 ⌘V) Run을 누른 뒤 결과를 알려 주면, 「Success」인지 보고 오류면 왜 났는지 먼저 설명합니다.
   - 견본 SQL ②는 붙여 넣은 뒤 「여기에-내-aiep-메일」을 선생님이 SQL Editor 안에서 직접 고칩니다.
-  - 세어 보고 지우기처럼 덩이로 나눠 실행하는 SQL은 덩이 하나씩 담습니다(`… | node sql/클립보드에-담기.mjs -`).
+  - 세어 보고 지우기 · 견본 시험 답 지우기처럼 덩이로 나눠 실행하는 SQL은 덩이 하나씩 담습니다(예: `node sql/클립보드에-담기.mjs 세어 --덩이 1`). 도구는 덩이가 둘 이상인 파일을 통째로 담지 않습니다. 지우기 덩이의 개수(`expected int := 3`)는 선생님이 세어 본 개수로 SQL Editor 안에서 고칩니다.
+  - 「깨우기 함수만 반영해」: `node sql/클립보드에-담기.mjs 깨우기 --open`(견본 SQL ① 6번만 — 제출 표와 권한은 건드리지 않음).
+  - 견본 SQL ①을 다시 반영하면 ③ · ⑤로 닫아 둔 로그인 없는 제출이 다시 열립니다. 다시 반영하기 전에 ③ · ⑤를 넣어 두었는지 먼저 여쭙고, 넣어 두었으면 ① 뒤에 그것도 다시 반영합니다. 깨우기만 고칠 때는 ①이 아니라 「깨우기 함수만 반영해」입니다.
 - 패키지를 새로 설치해야 하면 먼저 까닭을 말하고 묻습니다. 되도록 설치 없이 만듭니다.
 - 한 번에 하나씩 고치고, 고친 뒤 브라우저에서 어디를 보면 되는지 알려 드립니다.
 - 켜기: `npm run dev`를 백그라운드로 켜고 `http://localhost:3000`을 알려 드립니다. 3000번이 쓰이는 중이면 다른 번호로 켜고 그 주소를 알려 드립니다.
@@ -137,9 +144,9 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 
 - 「올려 줘」는 `git add` → `git commit`(한국어 한 줄) → `git push`입니다. 올린 뒤 저장소 페이지에서 확인할 것을 알려 드립니다. Vercel에 이어져 있으면 1~2분 뒤 사이트가 바뀝니다.
 - 처음 올릴 때(3차시)는 GitHub CLI(`gh`)로 잇고, 비공개 저장소도 Claude가 만듭니다. 자세한 차례는 단계 파일 `steps/GitHub에-올리기.md`의 「Claude에게 — 안내 순서」를 따릅니다.
-  1. `gh --version`(없으면 설치) → `gh auth status` → `gh auth login --hostname github.com --git-protocol https --web --scopes workflow`를 **백그라운드로** 켜고, 나온 8자리 숫자와 `https://github.com/login/device`를 알려 드립니다. 선생님이 숫자를 넣고 승인하면 `gh auth setup-git`.
+  1. `gh --version`(없으면 설치) → `gh auth status` → `gh auth login --hostname github.com --git-protocol https --web --scopes workflow`를 **백그라운드로** 켜고, 나온 8자리 코드(예: `ABCD-1234`)와 `https://github.com/login/device`를 알려 드립니다. 선생님이 코드를 넣고 승인하면 `gh auth setup-git`.
      - `--scopes workflow`는 자동 깨우기 예약 파일(`.github/workflows/`)을 올리는 데 필요한 권한입니다. 없으면 올리기가 「…without `workflow` scope」로 거절됩니다.
-     - 이미 로그인돼 있는데 `gh auth status`의 권한(Token scopes)에 `workflow`가 없으면 `gh auth refresh --hostname github.com --scopes workflow`를 백그라운드로 켜고, 숫자 승인은 선생님이 합니다.
+     - 이미 로그인돼 있는데 `gh auth status`의 권한(Token scopes)에 `workflow`가 없으면 `gh auth refresh --hostname github.com --scopes workflow`를 백그라운드로 켜고, 코드 승인은 선생님이 합니다.
   2. 이 폴더가 Git 저장소가 아니면 `git init`(가지 이름 `main`). 이름 · 메일은 **이 저장소에만** 설정합니다(`git config user.name`, `git config user.email`). 메일은 `gh api user`의 `id` · `login`으로 만든 숨김 주소 `<id>+<login>@users.noreply.github.com`을 씁니다(aiep 메일 · 개인 메일은 쓰지 않음).
   3. 저장 기록을 남기고 `gh repo create class-site --private --source . --remote origin --push`. 내 계정에 `class-site`가 이미 있으면 덮어쓰지 않고 `class-site2`로 만들지 묻습니다.
 - 설치 창 · 승인 · 맥 암호는 선생님이 직접 합니다. 비밀번호 · 토큰은 대화창으로 받지 않습니다.
@@ -149,15 +156,16 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 
 선생님이 「자동 깨우기 설명해 줘」라고 하면 아래를 쉬운 말로 짧게 설명합니다.
 
-- **왜**: 무료 Supabase 프로젝트는 1주 동안 쓰지 않으면 멈춥니다(방학 · 시험 기간 등). 멈추면 학생 제출 · 학생 로그인 · 교사 화면이 안 되고, 선생님이 Supabase 대시보드에서 직접 다시 켜야 합니다.
+- **왜**: 무료 Supabase 프로젝트는 1주 동안 쓰지 않으면 멈춥니다(방학 · 시험 기간 등). 멈추면 학생 제출 · 학생 로그인 · 교사 화면이 안 되고, 선생님이 Supabase 대시보드에서 직접 다시 켜야 합니다(내 프로젝트 → 「Resume project」, 멈춘 뒤 90일 안).
 - **어떻게**: GitHub 예약 `.github/workflows/keepalive.yml`이 6시간마다(한국 시간 3:17 · 9:17 · 15:17 · 21:17) GitHub 서버에서 돌며, `site.config.js`의 주소 · 공개 키로 견본 SQL ①의 깨우기 함수 `keepalive_beat()`를 한 번 부릅니다. 함수는 `keepalive` 표의 「마지막으로 깨운 때」 한 칸만 바꿉니다(학생 답은 읽지도 고치지도 않음). 비밀 키 · GitHub 비밀 값은 쓰지 않습니다.
   - 예약은 GitHub에 올라간 파일을 읽습니다. 주소 · 공개 키를 넣은 `site.config.js`를 올려야 깨우기가 시작됩니다(그 전에는 「설정이 비어 있어 건너뜀」으로 끝남).
-  - 깨우기 함수는 견본 SQL ①이 만듭니다. ③ · ⑤를 실행해도 그대로 돕니다.
+  - 깨우기 함수는 견본 SQL ①이 만듭니다. ③ · ⑤를 실행해도 그대로 돕니다. 깨우기 함수만 다시 넣을 때는 `sql/깨우기-함수만.sql`(「깨우기 함수만 반영해」)을 씁니다 — ①을 통째로 다시 실행하면 ③ · ⑤로 닫아 둔 제출이 열립니다.
 - **확인**(견본 SQL ①을 반영하고 주소 · 공개 키를 올린 뒤): Claude가 `gh workflow run keepalive.yml`로 한 번 돌리고, 30초쯤 뒤 `gh run list --workflow keepalive.yml --limit 1`로 결과를 봅니다. 선생님께는 GitHub 저장소 「Actions」 탭 → 「Supabase 자동 깨우기」에서 초록 체크와 「Supabase 깨움 ✓」을 보시라고 합니다.
 - **실패하면**: 빨간 X가 뜨고, GitHub가 보통 메일로 알립니다. Claude가 `gh run view <번호> --log-failed`로 기록을 읽고 까닭부터 설명합니다.
-  - 「깨우기 함수가 아직 없어요」 → 견본 SQL ① 반영
-  - 「공개 키가 맞지 않거나 …」 → `site.config.js`의 공개 키를 보고, 견본 SQL ①을 다시 반영
-  - 「Supabase가 …로 답했어요」 → 프로젝트가 멈췄으면 대시보드에서 다시 켜기
+  - 「깨우기 함수가 아직 없어요」 → 「깨우기 함수만 반영해」(`sql/깨우기-함수만.sql`)
+  - 「공개 키가 맞지 않거나 …」 → `site.config.js`의 공개 키를 보고, 「깨우기 함수만 반영해」
+  - 「site.config.js에서 … 읽지 못했어요」 → `supabaseUrl: "…"`, `supabasePublishableKey: "…"` 꼴인지 보고 고쳐 올리기
+  - 「Supabase가 …로 답했어요」 → 프로젝트가 멈췄으면 선생님이 대시보드에서 내 프로젝트를 열고 「Resume project」(멈춘 뒤 90일 안)
   - 예약은 GitHub가 붐비면 늦거나 한 번쯤 빠질 수 있습니다. 6시간마다라 괜찮습니다.
 - **끄기**: 사이트를 더 쓰지 않으면 `gh workflow disable keepalive.yml`(다시 켜기 `gh workflow enable keepalive.yml`). 선생님은 「Actions」 탭 → 「Supabase 자동 깨우기」 → 「…」 → 「Disable workflow」로도 끕니다. 끄면 1주 뒤 Supabase가 멈출 수 있습니다.
 - **쓰는 양**: 한 번에 1분 안팎, 한 달 130분 안팎입니다. GitHub 무료 계정의 비공개 저장소 사용량(한 달 약 2,000분) 안입니다. 저장소를 공개로 바꾸면, 60일 동안 저장소에 변화가 없을 때 GitHub가 예약을 저절로 끕니다(비공개는 그렇지 않음).
