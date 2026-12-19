@@ -4,8 +4,10 @@
 // 쓰는 법
 //   node sql/클립보드에-담기.mjs 4               ← 번호로(sql/4-….sql)
 //   node sql/클립보드에-담기.mjs 견본-시험-답     ← 파일 이름의 일부로
-//   node sql/클립보드에-담기.mjs -               ← 표준 입력으로 받은 SQL(덩이 하나만 담을 때)
+//   node sql/클립보드에-담기.mjs 세어 --덩이 2   ← 덩이로 나눈 파일에서 덩이 하나만(「-- 덩이 2 · …」 줄부터 다음 덩이 앞까지)
+//   node sql/클립보드에-담기.mjs -               ← 표준 입력으로 받은 SQL
 //   끝에 --open을 붙이면 SQL Editor를 브라우저로 엽니다.
+// 덩이가 둘 이상인 파일(세어 보고 지우기)은 통째로 담지 않습니다 — 세어 보기 전에 지우기까지 한꺼번에 돌지 않게.
 //
 // 설치할 것은 없습니다(Node에 든 것만 씀). 한글이 깨지지 않게 맥은 pbcopy(UTF-8), 윈도우는 PowerShell로 담습니다.
 
@@ -16,14 +18,22 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const args = process.argv.slice(2);
-const wantOpen = args.includes("--open");
-const pick = args.find((a) => a !== "--open");
-
 function fail(message) {
   console.error("✗ " + message);
   process.exit(1);
 }
+
+const args = process.argv.slice(2).map((a) => a.normalize("NFC"));
+let wantOpen = false;
+let chunkNo = null;
+const rest = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === "--open") wantOpen = true;
+  else if (args[i] === "--덩이") chunkNo = args[++i] ?? "";
+  else rest.push(args[i]);
+}
+const pick = rest[0];
+if (chunkNo !== null && !/^\d+$/.test(chunkNo)) fail("--덩이 뒤에 덩이 번호를 적어 주세요. 예) --덩이 1");
 
 // 1. 담을 SQL 고르기
 if (!pick) fail("어느 SQL인지 적어 주세요. 예) node sql/클립보드에-담기.mjs 4");
@@ -46,8 +56,43 @@ if (pick === "-") {
   name = hits[0].normalize("NFC");
   sql = readFileSync(join(here, hits[0]), "utf8");
 }
-sql = sql.replace(/^﻿/, "");
+sql = sql.replace(/^\uFEFF/, "").normalize("NFC");
 if (!sql.trim()) fail("담을 SQL이 비어 있어요.");
+
+// 덩이 찾기: 「-- 덩이 N · …」 줄부터 다음 덩이 · 구역 머리(-- ───) · 주석 칸의 처음과 끝 앞까지
+function findChunks(text) {
+  const lines = text.split("\n");
+  const found = [];
+  let cur = null;
+  let inComment = false;
+  const close = (end) => {
+    if (cur) found.push({ ...cur, text: lines.slice(cur.start, end).join("\n").replace(/\s+$/, "") + "\n" });
+    cur = null;
+  };
+  lines.forEach((line, i) => {
+    const head = line.match(/^-- 덩이 (\d+) ·/);
+    if (head || /^--\s*─/.test(line) || /^─/.test(line) || /^\/\*/.test(line) || /\*\/\s*$/.test(line)) close(i);
+    if (/^\/\*/.test(line)) inComment = true;
+    if (head) cur = { no: head[1], start: i, inComment };
+    if (/\*\/\s*$/.test(line)) inComment = false;
+  });
+  close(lines.length);
+  return found;
+}
+
+const chunks = findChunks(sql);
+if (chunkNo !== null) {
+  const hit = chunks.find((c) => c.no === String(Number(chunkNo)));
+  if (!hit) {
+    fail(chunks.length
+      ? `덩이 ${chunkNo}이 없어요. 이 파일의 덩이: ${chunks.map((c) => c.no).join(", ")}`
+      : "이 SQL에는 「-- 덩이 N」으로 나눈 덩이가 없어요. --덩이 없이 담아 주세요.");
+  }
+  name += ` 덩이 ${hit.no}`;
+  sql = hit.text;
+} else if (chunks.filter((c) => !c.inComment).length >= 2) {
+  fail(`${name}은 덩이로 나눠 실행하는 SQL이라 통째로 담지 않아요. 덩이 하나씩 담아요. 예) node sql/클립보드에-담기.mjs ${pick} --덩이 1`);
+}
 
 // 2. 클립보드에 담기
 function copy(text) {
@@ -111,4 +156,8 @@ console.log(`  SQL Editor: ${editorUrl}${wantOpen ? " (브라우저로 열었어
 console.log("  붙여 넣기(Ctrl+V · 맥은 ⌘V) → Run → 결과를 Claude에게 알려 주세요.");
 if (sql.includes("여기에-내-aiep-메일")) {
   console.log("  ⚠ Run 전에 「여기에-내-aiep-메일」을 내 aiep 메일로 바꿔 주세요(SQL Editor 안에서 직접).");
+}
+const expected = chunkNo !== null && sql.match(/expected int := (\d+);\s*-- ← (덩이 \d+)에서 본 개수/);
+if (expected) {
+  console.log(`  ⚠ Run 전에 「expected int := ${expected[1]}」의 숫자를 ${expected[2]}에서 본 개수로 바꿔 주세요(SQL Editor 안에서 직접).`);
 }

@@ -48,7 +48,7 @@ where not exists (
 -- 2. 확인: 12줄이 보이면 됩니다.
 select id as 제출번호, student, answer
 from public.submissions
-where content = '글자도 숫자예요' and student ~ '^견본[0-9]{2}$'
+where content = '글자도 숫자예요' and student ~ '^견본[0-9]{2}$' and user_id is null
 order by student;
 
 
@@ -56,11 +56,13 @@ order by student;
 지울 때(연수를 마치고 · 실제 수업 전) — 견본 답만 지웁니다. 채점(견본 SQL ④)도 함께 지워집니다.
 이 칸은 주석이라 위에서 파일 전체를 실행해도 돌지 않습니다.
 아래 덩이를 하나씩 복사해 SQL Editor에서 실행합니다(세어 보기 → 지우기 → 다시 세기).
+Claude는 node sql/클립보드에-담기.mjs 견본 --덩이 1 처럼 덩이 하나씩 담습니다.
+「계정 칸이 빔(user_id is null)」 조건은 학생 계정으로 「견본01」 꼴로 낸 진짜 답이 섞이지 않게 하려는 것입니다.
 
 -- 덩이 1 · 세어 보기 (아무것도 지우지 않음)
 select count(*) as 지워질_개수
 from public.submissions
-where content = '글자도 숫자예요' and student ~ '^견본[0-9]{2}$';
+where content = '글자도 숫자예요' and student ~ '^견본[0-9]{2}$' and user_id is null;
 
 -- 덩이 2 · 지우기: 세어 본 개수가 12가 아니면 아래 「12」를 그 개수로 바꿉니다. 다르면 지우지 않고 멈춥니다.
 do $$
@@ -69,16 +71,16 @@ declare
   now_count int;
 begin
   select count(*) into now_count from public.submissions
-  where content = '글자도 숫자예요' and student ~ '^견본[0-9]{2}$';
+  where content = '글자도 숫자예요' and student ~ '^견본[0-9]{2}$' and user_id is null;
   if now_count <> expected then
     raise exception '지금 %개라서, 예상한 %개와 달라 지우지 않았어요', now_count, expected;
   end if;
   delete from public.submissions
-  where content = '글자도 숫자예요' and student ~ '^견본[0-9]{2}$';
+  where content = '글자도 숫자예요' and student ~ '^견본[0-9]{2}$' and user_id is null;
 end $$;
 
 -- 덩이 3 · 다시 세기: 0이 나오면 끝입니다.
 select count(*) as 남은_개수
 from public.submissions
-where content = '글자도 숫자예요' and student ~ '^견본[0-9]{2}$';
+where content = '글자도 숫자예요' and student ~ '^견본[0-9]{2}$' and user_id is null;
 ───────────────────────────────────────────── */

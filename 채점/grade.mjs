@@ -53,15 +53,29 @@ function fail(message) {
   process.exit(1);
 }
 
+const USAGE = `쓰는 법
+  node 채점/grade.mjs --check     키가 들어 있고 전북AI에 닿는지 확인
+  node 채점/grade.mjs             미리 보기(채점은 하지 않음)
+  node 채점/grade.mjs --yes       채점하기
+고를 것
+  --file 채점/답안-….csv  답안 파일     --model 모델 ID     --limit 5(앞에서 5개만)     --rubric 채점/채점-기준.md`;
+
 function parseArgs(argv) {
   const args = { yes: false, check: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--yes" || a === "-y") args.yes = true;
+    if (a === "--help" || a === "-h") {
+      console.log(`\n${USAGE}\n`);
+      process.exit(0);
+    } else if (a === "--yes" || a === "-y") args.yes = true;
     else if (a === "--check") args.check = true;
-    else if (["--file", "--model", "--limit", "--rubric"].includes(a)) args[a.slice(2)] = argv[++i];
-    else fail(`모르는 옵션이에요: ${a}`);
+    else if (["--file", "--model", "--limit", "--rubric"].includes(a)) {
+      const value = argv[++i];
+      if (value == null || value.startsWith("--") || !value.trim()) fail(`${a} 뒤에 값을 적어요. 예) ${a} ${{ "--file": "채점/답안-2027-01-22.csv", "--model": DEFAULT_MODEL, "--limit": "5", "--rubric": "채점/채점-기준.md" }[a]}`);
+      args[a.slice(2)] = value.trim();
+    } else fail(`모르는 옵션이에요: ${a}\n\n${USAGE}`);
   }
+  if (args.limit != null && !/^[1-9]\d*$/.test(args.limit)) fail("--limit는 1 이상의 숫자로 적어요. 예) --limit 5");
   return args;
 }
 
@@ -70,7 +84,7 @@ function loadEnv() {
   const file = join(ROOT, ".env.local");
   if (!existsSync(file)) return null;
   const env = {};
-  const text = readFileSync(file, "utf8").replace(/^﻿/, "");
+  const text = readFileSync(file, "utf8").replace(/^\uFEFF/, "");
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
@@ -98,7 +112,7 @@ function readText(file) {
       // 그대로 씁니다.
     }
   }
-  return text.replace(/^﻿/, "");
+  return text.replace(/^\uFEFF/, "");
 }
 
 function parseCsv(text) {
@@ -141,7 +155,7 @@ function csvCell(value) {
 }
 
 function toCsv(rows) {
-  return "﻿" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
 
 // 답안 CSV를 읽습니다. 교사 화면의 CSV(제출번호 · 학생 · 콘텐츠 · 답)와
@@ -211,7 +225,7 @@ function api(method, path, body) {
 }
 
 function getCredits() {
-  return fetchCredits({ baseUrl: BASE_URL, key: KEY, where: "local" });
+  return fetchCredits({ baseUrl: BASE_URL, key: KEY, where: "cli" });
 }
 
 // ── 시작 ────────────────────────────────────
@@ -231,7 +245,7 @@ if (args.check) {
   requireKey();
   console.log(`키가 들어 있어요(${KEY.length}글자). 전북AI에 닿는지 보는 중…`);
   const c = await getCredits();
-  if (c.value == null && /키가|막혔|닿지/.test(c.note)) fail(c.note);
+  if (c.status !== 200) fail(c.note || `전북AI가 ${c.status}로 답했어요.`); // 200이 아니면(404 · 429 · 500 등) 닿았다고 하지 않음
   console.log(`✓ 전북AI에 닿았어요. 남은 크레딧: ${c.value ?? "(읽지 못함)"} ${c.note}`);
   process.exit(0);
 }
@@ -244,7 +258,7 @@ if (answers.length === 0) fail(`채점할 답이 없어요(콘텐츠 「${rubric
 
 const cache = loadCache();
 const pending = answers.filter((a) => !cache[cacheKey(model, rubric, a.answer)]);
-const limit = args.limit ? Math.max(0, parseInt(args.limit, 10) || 0) : pending.length;
+const limit = args.limit ? parseInt(args.limit, 10) : pending.length;
 const todo = pending.slice(0, limit);
 // 기본이 아닌 모델로 채점하면 결과 파일 이름에 모델을 붙입니다(기본 모델의 결과를 덮어쓰지 않게).
 const outFile = join(HERE, model === DEFAULT_MODEL ? `결과-${basename(answerFile)}` : `결과-${model}-${basename(answerFile)}`);
@@ -301,7 +315,7 @@ let tokensIn = 0;
 let tokensOut = 0;
 
 async function gradeOne(a) {
-  const r = await gradeWithJbai({ baseUrl: BASE_URL, key: KEY, model, rubric, answer: a.answer, where: "local" });
+  const r = await gradeWithJbai({ baseUrl: BASE_URL, key: KEY, model, rubric, answer: a.answer, where: "cli" });
   if (r.error) {
     if (r.status === 0 || r.status === 401 || r.status === 403) fail(r.error); // 키 · 크레딧 · 인터넷 문제면 멈춤
     return { error: r.error };

@@ -11,10 +11,12 @@ import { idToEmail, accountName, loginErrorText } from "@/lib/student";
 import { formatKst } from "@/lib/csv";
 import ConnectionNotice from "@/components/ConnectionNotice";
 
-// 로그인한 뒤 돌아갈 곳(?next=/content/…) — 이 사이트 안의 주소만
+// 로그인한 뒤 돌아갈 곳(?next=/content/…) — 이 사이트 안의 주소만.
+// 「/」로 시작하고 영어 · 숫자 · / _ - 만 받습니다. 「//」로 시작하는 주소는 다른 사이트로 가는 꼴이라 받지 않습니다.
+// 점(.) · 따옴표 · ? · # 이 든 주소도 받지 않습니다(이 사이트의 주소에는 없음).
 function nextPath() {
   const next = new URLSearchParams(window.location.search).get("next") || "";
-  return /^\/[a-z0-9/_-]*$/i.test(next) ? next : "";
+  return /^\/(?!\/)[a-z0-9/_-]*$/i.test(next) ? next : "";
 }
 
 function LoginForm() {
@@ -90,7 +92,7 @@ function MyAnswers({ session }) {
         setRows([]);
         setMessage(
           /user_id|does not exist|schema cache/i.test(error.message)
-            ? "아직 내 답을 볼 수 없어요. (선생님: 견본 SQL ①②를 다시 실행해 주세요)"
+            ? "아직 내 답을 볼 수 없어요. (선생님: 견본 SQL ①②를 다시 실행해 주세요. ③ · ⑤로 제출을 닫아 두었으면 그 뒤에 ③ · ⑤도 다시)"
             : `내 답을 읽지 못했어요: ${error.message}`
         );
         return;

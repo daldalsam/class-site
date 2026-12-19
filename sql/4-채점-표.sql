@@ -63,7 +63,7 @@ create policy "관리자만 읽기" on public.grades
 --    items 예: [{"submission_id": 12, "answer": "학생 답 그대로", "ai_score": 2,
 --               "ai_feedback": "…", "alt_score": 3, "model": "claude-haiku-5-5"}, …]
 --    - answer는 꼭 넣습니다. 제출의 답과 다르면 건너뜁니다(다른 답안 파일 · 견본 답안의 결과를 막으려고).
---    - 확정한 줄은 그대로 둡니다. 점수가 빈 줄(채점하지 못한 답)은 건너뜁니다.
+--    - 확정한 줄은 그대로 둡니다. 점수가 빈 줄(채점하지 못한 답) · 만점을 넘는 점수는 건너뜁니다.
 --    - 돌려주는 것: {"written": 올린 줄, "kept_confirmed": 확정이라 그대로 둔 줄,
 --                    "mismatched": 답이 달라 건너뛴 줄, "skipped": 그 밖에 건너뛴 줄}
 create or replace function public.grade_upload(items jsonb)
@@ -78,6 +78,7 @@ declare
   score integer;
   alt integer;
   sub_answer text;
+  max_pts integer;
   cur_status text;
   n_written int := 0;
   n_kept int := 0;
@@ -108,9 +109,16 @@ begin
       continue;
     end if;
 
-    select s.answer into sub_answer from public.submissions s where s.id = sid;
+    select s.answer, rb.max_score into sub_answer, max_pts
+    from public.submissions s
+    left join public.rubrics rb on rb.content = s.content
+    where s.id = sid;
     if not found then
       n_skipped := n_skipped + 1;   -- 없는 제출(지웠거나 번호가 틀림)
+      continue;
+    end if;
+    if max_pts is not null and score > max_pts then
+      n_skipped := n_skipped + 1;   -- 만점을 넘는 점수(채점 기준의 만점보다 큼)
       continue;
     end if;
     -- 엑셀을 거치며 생기는 차이(줄바꿈 · 빈칸 · 수식 막는 ')는 같은 것으로 봅니다.
@@ -131,7 +139,7 @@ begin
       sid,
       score,
       left(nullif(trim(r ->> 'ai_feedback'), ''), 2000),
-      case when alt >= 0 and alt <> score then alt end,
+      case when alt >= 0 and alt <> score and (max_pts is null or alt <= max_pts) then alt end,
       left(nullif(trim(r ->> 'model'), ''), 100),
       now()
     )
@@ -156,7 +164,7 @@ begin
 end;
 $$;
 
--- 4. 확정 — 점수는 꼭, 피드백은 비우면 AI 피드백을 씁니다.
+-- 4. 확정 — 점수는 꼭(0부터 만점까지), 피드백은 비우면 AI 피드백을 씁니다.
 --    AI 채점이 없는 제출도 교사가 바로 확정할 수 있습니다.
 create or replace function public.grade_confirm(p_submission_id bigint, p_score integer, p_feedback text default null)
 returns void
@@ -164,6 +172,8 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  max_pts integer;
 begin
   if not public.is_admin() then
     raise exception '관리자만 확정할 수 있어요';
@@ -173,6 +183,13 @@ begin
   end if;
   if not exists (select 1 from public.submissions s where s.id = p_submission_id) then
     raise exception '제출번호 %인 제출이 없어요', p_submission_id;
+  end if;
+  select rb.max_score into max_pts
+  from public.submissions s
+  join public.rubrics rb on rb.content = s.content
+  where s.id = p_submission_id;
+  if max_pts is not null and p_score > max_pts then
+    raise exception '점수를 만점(%점) 안으로 넣어 주세요', max_pts;
   end if;
 
   insert into public.grades as g (submission_id, status, final_score, final_feedback, confirmed_at)

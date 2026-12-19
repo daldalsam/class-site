@@ -21,7 +21,7 @@ jobs:
   zip:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: ZIP 만들기(맨 위 폴더 없이)
         run: git archive --format=zip -o "$RUNNER_TEMP/class-site.zip" HEAD

@@ -11,8 +11,10 @@ import { useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 
 // 처음 로그인하는 관리자도 계정이 만들어지게 둡니다(구글 로그인을 한 번도 못 했을 때).
-// Supabase 기본 메일은 팀 메일이 아니면 보내지 않고, 그때는 계정도 만들어지지 않습니다.
-// 나중에 바깥 메일 서비스(SMTP)를 이으면 아무 메일로나 계정이 생길 수 있으니 false로 바꿉니다.
+// - Supabase 기본 메일은 내 Supabase 팀의 메일로만 숫자를 보냅니다. 그 밖의 메일은 숫자를 받지 못해 로그인할 수 없습니다.
+// - 구글 로그인 차시에 Supabase의 새 가입을 끄면(Allow new users to sign up 끔) 이 값과 관계없이 새 계정은 생기지 않습니다.
+// - 계정이 생겨도 관리자 명단(견본 SQL ②)에 없으면 답안 · 채점은 하나도 보이지 않습니다.
+// 나중에 바깥 메일 서비스(SMTP)를 잇고 새 가입을 켜 두면 아무 메일로나 계정이 생길 수 있으니 false로 바꿉니다.
 const CREATE_USER = true;
 
 // 숫자를 보내지 못했을 때의 말

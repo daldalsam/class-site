@@ -18,6 +18,11 @@ import GradeCell from "@/components/GradeCell";
 import { toCsv, downloadCsv, formatKst, safeFileName } from "@/lib/csv";
 import { isStudentEmail, accountName } from "@/lib/student";
 
+// 한 번에 읽는 답안 수. Supabase는 한 번에 1000줄까지만 돌려줍니다.
+const ROW_LIMIT = 1000;
+// 채점 줄은 화면에 보이는 답안의 제출번호로 나눠 읽습니다(한 번에 200개씩 — 주소가 너무 길어지지 않게).
+const GRADE_CHUNK = 200;
+
 function missingTable(error) {
   return ["42P01", "PGRST205"].includes(error?.code) || /does not exist|schema cache/i.test(error?.message || "");
 }
@@ -36,6 +41,7 @@ export default function TeacherPage() {
   const [phase, setPhase] = useState(connected ? "loading" : "not-connected");
   const [email, setEmail] = useState("");
   const [rows, setRows] = useState([]);
+  const [capped, setCapped] = useState(false); // 답안이 1000개를 넘어 최근 1000개만 읽었나
   const [filter, setFilter] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,20 +51,24 @@ export default function TeacherPage() {
   const [rubrics, setRubrics] = useState({});
   const userId = useRef(null);
   const firstLoad = useRef(true);
+  const rowIds = useRef([]); // 지금 읽어 둔 답안의 제출번호(채점 줄을 이 번호로만 읽음)
 
   async function loadGrading() {
     const supabase = getSupabase();
-    const [g, r] = await Promise.all([
-      supabase.from("grades").select("*").limit(5000),
+    const ids = rowIds.current;
+    const chunks = [];
+    for (let i = 0; i < ids.length; i += GRADE_CHUNK) chunks.push(ids.slice(i, i + GRADE_CHUNK));
+    const [r, ...gs] = await Promise.all([
       supabase.from("rubrics").select("*"),
+      ...chunks.map((part) => supabase.from("grades").select("*").in("submission_id", part)),
     ]);
-    const error = g.error || r.error;
+    const error = r.error || gs.find((g) => g.error)?.error;
     if (error) {
       if (missingTable(error)) setGradeSql("missing");
       else setMessage(`채점을 읽지 못했어요: ${error.message}`);
       return;
     }
-    setGrades(Object.fromEntries((g.data || []).map((x) => [x.submission_id, x])));
+    setGrades(Object.fromEntries(gs.flatMap((g) => g.data || []).map((x) => [x.submission_id, x])));
     setRubrics(Object.fromEntries((r.data || []).map((x) => [x.content, x])));
     setGradeSql("ready");
   }
@@ -81,7 +91,7 @@ export default function TeacherPage() {
       .from("submissions")
       .select("id, student, answer, content, created_at")
       .order("created_at", { ascending: false })
-      .limit(1000);
+      .limit(ROW_LIMIT);
     setBusy(false);
     if (error) {
       setPhase("error");
@@ -89,7 +99,9 @@ export default function TeacherPage() {
       return;
     }
     const list = data || [];
+    rowIds.current = list.map((r) => r.id);
     setRows(list);
+    setCapped(list.length >= ROW_LIMIT);
     // 처음 열 때 콘텐츠가 하나뿐이면 그것을 골라 둡니다(채점 기준 · AI 채점이 바로 보이게).
     if (firstLoad.current) {
       firstLoad.current = false;
@@ -158,6 +170,8 @@ export default function TeacherPage() {
   async function signOut() {
     await getSupabase().auth.signOut();
     setRows([]);
+    rowIds.current = [];
+    setCapped(false);
     setGrades({});
     setRubrics({});
     setEmail("");
@@ -261,6 +275,12 @@ export default function TeacherPage() {
               CSV 내려받기
             </button>
           </div>
+          {capped && (
+            <p className="notice">
+              답안이 많아 최근 {ROW_LIMIT}개만 보여요(CSV · AI 채점도 이 {ROW_LIMIT}개만). 더 옛 답은 Supabase 대시보드 → Table
+              Editor → submissions에서 봐요. 연습한 답을 지우면(sql/세어-보고-지우기.sql) 줄어요.
+            </p>
+          )}
           {grading && <p className="muted small">내려받는 CSV에는 확정한 점수 · 피드백만 들어가요.</p>}
 
           {gradeSql === "missing" && (

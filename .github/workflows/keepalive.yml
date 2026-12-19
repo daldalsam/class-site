@@ -1,6 +1,7 @@
 # Supabase 자동 깨우기
 # 무료 Supabase 프로젝트는 1주 동안 쓰지 않으면 멈춥니다(방학 · 시험 기간 등). 멈추면 학생 제출과 교사 화면이 안 됩니다.
 # 이 예약이 6시간마다 견본 SQL ①의 깨우기 함수(keepalive_beat)를 한 번 불러 깨워 둡니다.
+# - 깨우기 함수만 다시 넣을 때는 sql/깨우기-함수만.sql(Claude에게 「깨우기 함수만 반영해」). ①을 다시 실행하면 닫아 둔 제출이 열립니다.
 # - 주소와 공개 키는 site.config.js에서 읽습니다. 비밀 키 · GitHub 비밀 값은 쓰지 않습니다.
 # - 결과 보기: GitHub 저장소 「Actions」 탭 → 「Supabase 자동 깨우기」. 초록 체크와 「Supabase 깨움 ✓」.
 # - 바로 한 번 돌리기: 「Actions」 탭 → 「Supabase 자동 깨우기」 → 「Run workflow」 (Claude는 gh workflow run keepalive.yml)
@@ -22,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Supabase 깨우기
         run: |
@@ -39,13 +40,20 @@ jobs:
             process.exit(1);
           }
 
-          const text = readFileSync("site.config.js", "utf8");
+          // 주석(설명 글)은 빼고 읽습니다 — 설명에 든 보기 주소 · 키 글자를 값으로 잘못 보지 않게.
+          const text = readFileSync("site.config.js", "utf8")
+            .replace(/\/\*[\s\S]*?\*\//g, "")
+            .replace(/^\s*\/\/.*$/gm, "");
           const pick = (name) =>
-            (text.match(new RegExp(name + "\\s*:\\s*[\"'`]([^\"'`]*)[\"'`]")) || [])[1]?.trim() ?? "";
+            (text.match(new RegExp("[\"']?" + name + "[\"']?\\s*:\\s*[\"'`]([^\"'`]*)[\"'`]")) || [])[1]?.trim() ?? "";
           const url = pick("supabaseUrl").replace(/\/+$/, "");
           const key = pick("supabasePublishableKey");
 
           if (!url || !key) {
+            // 주소나 키 글자가 파일에 있는데 읽지 못했으면, 건너뛰지 않고 실패로 알립니다(초록 체크로 지나가지 않게).
+            if (/https:\/\/[a-z0-9-]+\.supabase\.co/i.test(text) || /sb_(publishable|secret)_/.test(text)) {
+              fail("site.config.js에서 Supabase 주소나 공개 키를 읽지 못했어요. supabaseUrl: \"https://…\", supabasePublishableKey: \"sb_publishable_…\" 꼴(한 줄에 이름 : 따옴표 값)인지 봐 주세요.");
+            }
             report("notice", "설정이 비어 있어 건너뜀 — site.config.js에 Supabase 주소와 공개 키를 넣고 올리면 다음 예약부터 깨워요.");
             process.exit(0);
           }
@@ -74,10 +82,10 @@ jobs:
 
           const body = (await r.text().catch(() => "")).slice(0, 300);
           if (r.status === 404 || body.includes("PGRST202")) {
-            fail("깨우기 함수가 아직 없어요. Supabase SQL Editor에서 견본 SQL ①(sql/1-제출-표와-쓰기만.sql)을 다시 실행해 주세요.");
+            fail("깨우기 함수가 아직 없어요. Supabase SQL Editor에서 sql/깨우기-함수만.sql을 실행해 주세요(Claude에게 「깨우기 함수만 반영해」). 견본 SQL ①을 통째로 다시 실행하면 닫아 둔 제출이 열려요.");
           }
           if (r.status === 401 || r.status === 403) {
-            fail("공개 키가 맞지 않거나 깨우기 함수를 부를 권한이 없어요. site.config.js의 공개 키를 확인하고, 견본 SQL ①을 다시 실행해 주세요.");
+            fail("공개 키가 맞지 않거나 깨우기 함수를 부를 권한이 없어요. site.config.js의 공개 키를 확인하고, sql/깨우기-함수만.sql을 실행해 주세요(Claude에게 「깨우기 함수만 반영해」).");
           }
-          fail(`Supabase가 ${r.status}로 답했어요. 프로젝트가 멈췄으면 Supabase 대시보드에서 다시 켜 주세요. (${body})`);
+          fail(`Supabase가 ${r.status}로 답했어요. 프로젝트가 멈췄으면 Supabase 대시보드에서 내 프로젝트를 열고 「Resume project」를 눌러 다시 켜 주세요(멈춘 뒤 90일 안에). (${body})`);
           EOF

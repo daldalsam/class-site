@@ -11,7 +11,8 @@
 //   - 로그인한 관리자만 됩니다. 교사 화면의 로그인 토큰으로 DB의 is_admin()에 묻습니다. 남이 크레딧을 쓰지 못합니다.
 //   - Supabase 비밀 키는 쓰지 않습니다. 교사의 로그인 토큰으로 DB를 읽고 씁니다(권한은 견본 SQL이 지킴).
 //   - AI에는 채점 기준과 답만 보냅니다. 학생 칸(번호 · 별명 · 계정)은 보내지 않습니다. 답을 서버 기록(log)에 남기지 않습니다.
-//   - 한 번 부를 때 답 하나만 채점합니다(교사 화면이 차례로 부름). 그래서 함수 시간 한도에 걸리지 않습니다.
+//   - 한 번 부를 때 답 하나만 채점합니다(교사 화면이 차례로 부름). 전북AI는 한 번에 40초까지만 기다리고(lib/grading.mjs),
+//     늦으면 「AI_SLOW」로 알립니다 — 함수 시간 한도(60초)에 걸려 끊기지 않게. 교사 화면은 그 답만 「못 한 것」으로 두고 계속합니다.
 //   - 지역은 vercel.json의 서울(icn1)입니다.
 // ─────────────────────────────────────────────
 import { createClient } from "@supabase/supabase-js";
@@ -137,7 +138,7 @@ export async function POST(request) {
     where,
   });
   if (result.error) {
-    const code = { 0: "AI_OFFLINE", 401: "AI_KEY_BAD", 403: "AI_BLOCKED", 429: "AI_BUSY" }[result.status] || "AI_FAILED";
+    const code = { 0: "AI_OFFLINE", 401: "AI_KEY_BAD", 403: "AI_BLOCKED", 408: "AI_SLOW", 429: "AI_BUSY" }[result.status] || "AI_FAILED";
     return fail(502, code, result.error);
   }
 
