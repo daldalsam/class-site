@@ -100,7 +100,9 @@ export default function SubmitBox({ content, label = "내 답" }) {
         </label>
       )}
       <label className="field">
-        <span>{label}</span>
+        <span>
+          {label} <small>(답에도 이름을 쓰지 않아요)</small>
+        </span>
         <textarea
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}

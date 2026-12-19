@@ -45,7 +45,7 @@ function settings() {
 function noKeyText() {
   return onVercel
     ? "전북AI 키가 아직 없어요. Vercel 대시보드 → 내 프로젝트 → Settings → Environment Variables에 JBAI_API_KEY를 넣고, 다시 배포(Redeploy)해 주세요."
-    : "전북AI 키가 아직 없어요. .env.local의 JBAI_API_KEY= 뒤에 키를 넣고 저장한 뒤, 사이트를 껐다 켜 주세요.";
+    : "전북AI 키가 아직 없어요. .env.local의 JBAI_API_KEY= 뒤에 키를 넣고 저장한 뒤, 사이트를 껐다 켜 주세요(Claude에게 「키 넣을 파일을 메모장으로 열어 줘」). 그다음 이 화면에서 「연결 확인」을 다시 눌러요.";
 }
 
 // 교사의 로그인 토큰으로 DB에 잇고, 관리자인지 봅니다.
