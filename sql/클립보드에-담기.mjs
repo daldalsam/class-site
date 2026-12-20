@@ -154,8 +154,8 @@ const lines = sql.replace(/\n$/, "").split("\n").length;
 console.log(`✓ 클립보드에 담았어요: ${name} (${lines}줄)`);
 console.log(`  SQL Editor: ${editorUrl}${wantOpen ? " (브라우저로 열었어요)" : ""}`);
 console.log("  붙여 넣기(Ctrl+V · 맥은 ⌘V) → Run → 결과를 Claude에게 알려 주세요.");
-if (sql.includes("여기에-내-aiep-메일")) {
-  console.log("  ⚠ Run 전에 「여기에-내-aiep-메일」을 내 aiep 메일로 바꿔 주세요(SQL Editor 안에서 직접).");
+if (sql.includes("여기에-내-AIDEN-메일")) {
+  console.log("  ⚠ Run 전에 「여기에-내-AIDEN-메일」을 내 AIDEN 메일로 바꿔 주세요(SQL Editor 안에서 직접).");
 }
 const expected = chunkNo !== null && sql.match(/expected int := (\d+);\s*-- ← (덩이 \d+)에서 본 개수/);
 if (expected) {

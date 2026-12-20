@@ -2,7 +2,7 @@
 -- 견본 SQL ② 관리자만 읽기
 --
 -- 쓰는 법: 견본 SQL ①을 먼저 실행한 뒤, SQL Editor에 전체를 붙여 넣고
---          아래 「여기를 고칩니다」 줄의 메일을 내 aiep 메일로 바꾼 뒤 → Run. 「Success」가 나오면 됩니다.
+--          아래 「여기를 고칩니다」 줄의 메일을 내 AIDEN 메일로 바꾼 뒤 → Run. 「Success」가 나오면 됩니다.
 -- 관리자 메일은 이곳(DB)에만 넣습니다. 이 파일을 고쳐 저장소에 올리지 않습니다
 -- (SQL Editor에서만 바꾸고, 이 파일은 그대로 둡니다).
 -- 관리자를 더하려면 2번만 메일을 바꿔 다시 실행하면 됩니다.
@@ -27,10 +27,10 @@ revoke all on table public.admins from anon, authenticated;
 -- 2. 관리자 메일 넣기
 do $$
 declare
-  admin_email text := lower(trim('여기에-내-aiep-메일'));   -- ← 여기를 고칩니다
+  admin_email text := lower(trim('여기에-내-AIDEN-메일'));   -- ← 여기를 고칩니다
 begin
   if admin_email like '여기에-%' or admin_email not like '%_@_%' then
-    raise exception '관리자 메일을 내 aiep 메일로 바꾼 뒤 다시 실행해 주세요';
+    raise exception '관리자 메일을 내 AIDEN 메일로 바꾼 뒤 다시 실행해 주세요';
   end if;
   insert into public.admins (email) values (admin_email) on conflict do nothing;
 end $$;
