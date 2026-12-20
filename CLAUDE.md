@@ -73,13 +73,13 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 - 차시가 아닌 일(「채점 업그레이드 ①」 등)도 같은 꼴로 제목을 하나 더해 적습니다.
 - 다 마치면 그 제목 아래에 「✓ ○○ 완료」 한 줄을 적습니다. 단계 파일은 이 줄로 앞 단계를 마쳤는지 봅니다.
 - 6차시에 Vercel 주소를 받으면 「내 사이트 주소」에 적습니다(구글 로그인 차시의 돌아올 주소에 씀).
-- 진행 기록에는 키 · 비밀번호 · 메일(aiep 메일 · 개인 메일)을 적지 않습니다.
+- 진행 기록에는 키 · 비밀번호 · 메일(AIDEN 메일 · 개인 메일)을 적지 않습니다.
 
 ## 지킬 것 — 올린 것은 공개된다고 보고
 
 내 저장소는 비공개(3차시에 `--private`로 만듦)입니다. 그래도 `site.config.js`의 값은 사이트를 여는 누구나 볼 수 있고, 저장소를 나중에 공개로 바꾸거나 남을 초대할 수도 있습니다. 그래서 올린 것은 공개된다고 보고 아래를 지킵니다.
 
-1. 비밀 키 · 비밀번호 · 학생 이름 · 시험 정답 · 메일(aiep 메일 · 개인 메일)은 **파일에 넣지 않습니다.**
+1. 비밀 키 · 비밀번호 · 학생 이름 · 시험 정답 · 메일(AIDEN 메일 · 개인 메일)은 **파일에 넣지 않습니다.**
 2. **Supabase 키는 공개 키만** 받습니다(`sb_publishable_…`). `sb_secret_`로 시작하는 키(비밀 키)는 받지 않고, 파일에도 쓰지 않고, 「비밀 키예요. 대시보드에서 공개 키(sb_publishable_…)를 복사해 주세요」라고 다시 달라고 합니다.
 3. **전북AI 키와 구글 보안 비밀(client secret)은 대화창으로 받지 않습니다.** 붙여 넣으려 하면 말립니다. 대화창에 붙여졌으면 파일에 쓰지 말고 새로 만들라고 권합니다.
    - 전북AI 키: `.env.local`이 없으면 `.env.example`을 복사해 만든 뒤 메모장으로 열어 드립니다(윈도우 `notepad .env.local`, 맥 `open -e .env.local`). 선생님이 `JBAI_API_KEY=` 뒤에 붙여 넣고 저장합니다. Claude는 `.env.local`을 읽지 않고, 키가 들어갔는지는 `node 채점/grade.mjs --check`로 봅니다.
@@ -132,7 +132,7 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
 - 새 표가 필요해 보이면 만들기 전에 먼저 묻습니다. 학생 답은 `submissions` 표 하나로 받습니다.
 - **DB를 바꿀 때는 파일 먼저**: 표 · 권한 · 함수를 바꾸는 SQL은 먼저 `sql/`에 파일로 만들고, 그 파일을 반영합니다(무엇을 바꿨는지 저장소에 남게). Claude는 Supabase에 직접 잇지 않습니다(MCP · Supabase CLI를 쓰지 않음).
 - **「반영해」**(예: 「견본 SQL ④ 반영해」): `node sql/클립보드에-담기.mjs 4 --open`으로 그 파일을 클립보드에 담고 SQL Editor를 엽니다(이미 열려 있으면 `--open`을 뺌). 선생님이 붙여 넣고(Ctrl+V · 맥 ⌘V) Run을 누른 뒤 결과를 알려 주면, 「Success」인지 보고 오류면 왜 났는지 먼저 설명합니다.
-  - 견본 SQL ②는 붙여 넣은 뒤 「여기에-내-aiep-메일」을 선생님이 SQL Editor 안에서 직접 고칩니다.
+  - 견본 SQL ②는 붙여 넣은 뒤 「여기에-내-AIDEN-메일」을 선생님이 SQL Editor 안에서 직접 고칩니다.
   - 세어 보고 지우기 · 견본 시험 답 지우기처럼 덩이로 나눠 실행하는 SQL은 덩이 하나씩 담습니다(예: `node sql/클립보드에-담기.mjs 세어 --덩이 1`). 도구는 덩이가 둘 이상인 파일을 통째로 담지 않습니다. 지우기 덩이의 개수(`expected int := 3`)는 선생님이 세어 본 개수로 SQL Editor 안에서 고칩니다.
   - 「깨우기 함수만 반영해」: `node sql/클립보드에-담기.mjs 깨우기 --open`(견본 SQL ① 6번만 — 제출 표와 권한은 건드리지 않음).
   - 견본 SQL ①을 다시 반영하면 ③ · ⑤로 닫아 둔 로그인 없는 제출이 다시 열립니다. 다시 반영하기 전에 ③ · ⑤를 넣어 두었는지 먼저 여쭙고, 넣어 두었으면 ① 뒤에 그것도 다시 반영합니다. 깨우기만 고칠 때는 ①이 아니라 「깨우기 함수만 반영해」입니다.
@@ -147,7 +147,7 @@ Claude는 대화를 시작할 때마다 이 파일을 먼저 읽습니다. 선�
   1. `gh --version`(없으면 설치) → `gh auth status` → `gh auth login --hostname github.com --git-protocol https --web --scopes workflow`를 **백그라운드로** 켜고, 나온 8자리 코드(예: `ABCD-1234`)와 `https://github.com/login/device`를 알려 드립니다. 선생님이 코드를 넣고 승인하면 `gh auth setup-git`.
      - `--scopes workflow`는 자동 깨우기 예약 파일(`.github/workflows/`)을 올리는 데 필요한 권한입니다. 없으면 올리기가 「…without `workflow` scope」로 거절됩니다.
      - 이미 로그인돼 있는데 `gh auth status`의 권한(Token scopes)에 `workflow`가 없으면 `gh auth refresh --hostname github.com --scopes workflow`를 백그라운드로 켜고, 코드 승인은 선생님이 합니다.
-  2. 이 폴더가 Git 저장소가 아니면 `git init`(가지 이름 `main`). 이름 · 메일은 **이 저장소에만** 설정합니다(`git config user.name`, `git config user.email`). 메일은 `gh api user`의 `id` · `login`으로 만든 숨김 주소 `<id>+<login>@users.noreply.github.com`을 씁니다(aiep 메일 · 개인 메일은 쓰지 않음).
+  2. 이 폴더가 Git 저장소가 아니면 `git init`(가지 이름 `main`). 이름 · 메일은 **이 저장소에만** 설정합니다(`git config user.name`, `git config user.email`). 메일은 `gh api user`의 `id` · `login`으로 만든 숨김 주소 `<id>+<login>@users.noreply.github.com`을 씁니다(AIDEN 메일 · 개인 메일은 쓰지 않음).
   3. 저장 기록을 남기고 `gh repo create class-site --private --source . --remote origin --push`. 내 계정에 `class-site`가 이미 있으면 덮어쓰지 않고 `class-site2`로 만들지 묻습니다.
 - 설치 창 · 승인 · 맥 암호는 선생님이 직접 합니다. 비밀번호 · 토큰은 대화창으로 받지 않습니다.
 - 윈도우에서 GitHub CLI 설치가 끝내 안 되면: 선생님이 github.com에서 빈 비공개(Private) 저장소를 만들어 주소와 숨김 메일(Settings → Emails)을 주면 `git remote add origin <주소>` → `git push`. 뜨는 로그인 창(「Sign in with your browser」 → 「Authorize」)은 선생님이 직접 승인합니다.
