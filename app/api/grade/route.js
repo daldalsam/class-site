@@ -138,7 +138,7 @@ export async function POST(request) {
     where,
   });
   if (result.error) {
-    const code = { 0: "AI_OFFLINE", 401: "AI_KEY_BAD", 403: "AI_BLOCKED", 408: "AI_SLOW", 429: "AI_BUSY" }[result.status] || "AI_FAILED";
+    const code = { 0: "AI_OFFLINE", 401: "AI_KEY_BAD", 402: "AI_NO_CREDIT", 403: "AI_BLOCKED", 408: "AI_SLOW", 429: "AI_BUSY" }[result.status] || "AI_FAILED";
     return fail(502, code, result.error);
   }
 

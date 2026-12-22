@@ -307,7 +307,7 @@ if (!args.yes) {
 }
 
 requireKey();
-if ([0, 401, 403].includes(before.status)) fail(before.note); // 키 · 크레딧 · 인터넷 문제면 부르기 전에 멈춤
+if ([0, 401, 402, 403].includes(before.status)) fail(before.note); // 키 · 크레딧 · 막힘 · 인터넷 문제면 부르기 전에 멈춤
 console.log("\n채점을 시작해요…");
 
 let done = 0;
@@ -318,7 +318,7 @@ let tokensOut = 0;
 async function gradeOne(a) {
   const r = await gradeWithJbai({ baseUrl: BASE_URL, key: KEY, model, rubric, answer: a.answer, where: "cli" });
   if (r.error) {
-    if (r.status === 0 || r.status === 401 || r.status === 403) fail(r.error); // 키 · 크레딧 · 인터넷 문제면 멈춤
+    if ([0, 401, 402, 403].includes(r.status)) fail(r.error); // 키 · 크레딧 · 막힘 · 인터넷 문제면 멈춤(402 크레딧 · 403 막힘은 다음 답도 같음)
     return { error: r.error };
   }
   tokensIn += r.usage?.in || 0;
