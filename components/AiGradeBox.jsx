@@ -23,7 +23,7 @@ export default function AiGradeBox({ pending, ready, onGraded }) {
     if (r.ok) {
       setCheck({
         ok: true,
-        text: `✓ 전북AI에 닿았어요 · 남은 크레딧 ${r.credits ?? "(읽지 못함)"} · 모델 ${r.model} · 서버 지역 ${r.region}`,
+        text: `✓ 전북AI에 닿았어요 · 남은 크레딧 ${r.credits ?? "(읽지 못함)"} · 모델 ${r.model}${r.modelHow ? `(${r.modelHow})` : ""} · 서버 지역 ${r.region}`,
         credits: r.credits,
       });
     } else {
@@ -52,6 +52,8 @@ export default function AiGradeBox({ pending, ready, onGraded }) {
     let kept = 0;
     let lastFail = "";
     let stopMessage = "";
+    let charged = null; // 전북AI가 알려 준 차감 크레딧의 합(billing.deducted_credit — 오는 계정만)
+    const models = new Set();
     setProgress({ done, failed, total: todo.length });
 
     async function worker() {
@@ -61,6 +63,8 @@ export default function AiGradeBox({ pending, ready, onGraded }) {
         if (r.ok) {
           done++;
           kept += r.kept_confirmed || 0;
+          if (r.model && !r.skipped) models.add(r.model);
+          if (typeof r.usage?.credit === "number") charged = (charged || 0) + r.usage.credit;
         } else if (STOP_CODES.includes(r.code)) {
           stopMessage = r.message;
         } else {
@@ -75,11 +79,17 @@ export default function AiGradeBox({ pending, ready, onGraded }) {
     const seconds = Math.round((Date.now() - started) / 1000);
     const after = await callGradeApi("GET");
     const used =
-      before.credits != null && after.credits != null ? Math.round((before.credits - after.credits) * 100) / 100 : null;
+      charged != null
+        ? Math.round(charged * 100) / 100
+        : before.credits != null && after.credits != null
+          ? Math.round((before.credits - after.credits) * 100) / 100
+          : null;
     const parts = [`✓ ${done}개 채점 · ${seconds}초`];
+    if (models.size) parts.push(`모델 ${[...models].join(", ")}`);
     if (kept) parts.push(`그사이 확정해 그대로 둔 것 ${kept}개`);
     if (failed) parts.push(`못 한 것 ${failed}개(다시 누르면 그것만 다시 해요)`);
     if (after.credits != null) parts.push(`남은 크레딧 ${after.credits}${used != null ? `(이번에 ${used})` : ""}`);
+    else if (used != null) parts.push(`이번에 쓴 크레딧 ${used}`);
     if (stopRef.current) parts.push("멈춤");
     setResult(parts.join(" · "));
     if (stopMessage) setError(stopMessage);

@@ -14,10 +14,12 @@
 //   - 한 번 부를 때 답 하나만 채점합니다(교사 화면이 차례로 부름). 전북AI는 한 번에 40초까지만 기다리고(lib/grading.mjs),
 //     늦으면 「AI_SLOW」로 알립니다 — 함수 시간 한도(60초)에 걸려 끊기지 않게. 교사 화면은 그 답만 「못 한 것」으로 두고 계속합니다.
 //   - 지역은 vercel.json의 서울(icn1)입니다.
+//   - 모델은 JBAI_MODEL로 정합니다. 비우면 가장 새 Sonnet — 전북AI 모델 목록을 한 시간에 한 번 받아 고릅니다(lib/grading.mjs의 pickModel).
+//     고른 모델이 「API로 쓸 수 없음」(403)이면 그다음으로 새 것으로 한 번 더 합니다.
 // ─────────────────────────────────────────────
 import { createClient } from "@supabase/supabase-js";
 import siteConfig from "@/site.config";
-import { DEFAULT_MODEL, JBAI_BASE_URL, getCredits, gradeOne } from "@/lib/grading.mjs";
+import { GRADE_BUDGET_MS, JBAI_BASE_URL, getCredits, gradeOne, pickModel, skipModel } from "@/lib/grading.mjs";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -36,7 +38,7 @@ function fail(status, code, message, extra = {}) {
 function settings() {
   return {
     key: (process.env.JBAI_API_KEY || "").trim(),
-    model: (process.env.JBAI_MODEL || "").trim() || DEFAULT_MODEL,
+    modelSetting: (process.env.JBAI_MODEL || "").trim(), // 비우면 가장 새 Sonnet
     // JBAI_BASE_URL은 강사가 가짜 전북AI로 시험할 때만 씁니다.
     baseUrl: (process.env.JBAI_BASE_URL || "").trim() || JBAI_BASE_URL,
   };
@@ -80,22 +82,24 @@ function missingTable(error) {
 export async function GET(request) {
   const { error } = await asAdmin(request);
   if (error) return error;
-  const { key, model, baseUrl } = settings();
+  const { key, modelSetting, baseUrl } = settings();
   const region = process.env.VERCEL_REGION || "내 컴퓨터";
-  if (!key) return fail(503, "NO_KEY", noKeyText(), { region, model });
-  const credits = await getCredits({ baseUrl, key, where });
+  if (!key) return fail(503, "NO_KEY", noKeyText(), { region, model: modelSetting || "가장 새 Sonnet(자동)" });
+  const [credits, pick] = await Promise.all([getCredits({ baseUrl, key, where }), pickModel({ baseUrl, key, setting: modelSetting })]);
   return reply(200, {
     ok: credits.value != null || credits.status === 200,
     status: credits.status,
     credits: credits.value,
     note: credits.note,
     region,
-    model,
+    model: pick.model,
+    modelHow: pick.how,
   });
 }
 
 // 답 하나 채점
 export async function POST(request) {
+  const started = Date.now();
   const { db, error } = await asAdmin(request);
   if (error) return error;
 
@@ -107,7 +111,7 @@ export async function POST(request) {
   }
   if (!Number.isSafeInteger(id) || id <= 0) return fail(400, "BAD_INPUT", "제출번호가 맞지 않아요.");
 
-  const { key, model, baseUrl } = settings();
+  const { key, modelSetting, baseUrl } = settings();
   if (!key) return fail(503, "NO_KEY", noKeyText());
 
   const sub = await db.from("submissions").select("id, answer, content").eq("id", id).maybeSingle();
@@ -129,14 +133,28 @@ export async function POST(request) {
     return Response.json({ ok: true, submission_id: id, written: 0, kept_confirmed: 1, skipped: true });
   }
 
-  const result = await gradeOne({
-    baseUrl,
-    key,
-    model,
-    rubric: { text: rb.data.rubric, maxScore: rb.data.max_score },
-    answer: sub.data.answer,
-    where,
-  });
+  const grade = (model) =>
+    gradeOne({
+      baseUrl,
+      key,
+      model,
+      rubric: { text: rb.data.rubric, maxScore: rb.data.max_score },
+      answer: sub.data.answer,
+      where,
+      budgetMs: GRADE_BUDGET_MS - (Date.now() - started), // DB 읽기 · 모델 고르기에 쓴 시간을 빼고(함수 60초 안에 끝나게)
+    });
+  let pick = await pickModel({ baseUrl, key, setting: modelSetting });
+  let result = await grade(pick.model);
+  if (result.modelBlocked && pick.auto) {
+    // 목록에는 있는데 API로 쓸 수 없는 모델 — 빼고 그다음으로 새 것으로 한 번 더(크레딧은 쓰지 않았음)
+    skipModel(pick.model);
+    const next = await pickModel({ baseUrl, key, setting: modelSetting });
+    if (next.model !== pick.model) {
+      pick = next;
+      result = await grade(pick.model);
+    }
+  }
+  const model = pick.model;
   if (result.error) {
     const code = { 0: "AI_OFFLINE", 401: "AI_KEY_BAD", 402: "AI_NO_CREDIT", 403: "AI_BLOCKED", 408: "AI_SLOW", 429: "AI_BUSY" }[result.status] || "AI_FAILED";
     return fail(502, code, result.error);
@@ -163,6 +181,7 @@ export async function POST(request) {
     alt: result.alt,
     written: up.data?.written ?? 0,
     kept_confirmed: up.data?.kept_confirmed ?? 0,
+    model,
     usage: result.usage,
   });
 }

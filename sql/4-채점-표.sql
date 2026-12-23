@@ -61,7 +61,7 @@ create policy "관리자만 읽기" on public.grades
 
 -- 3. AI 채점 결과 올리기 — 결과 CSV의 줄들을 목록으로 보냅니다.
 --    items 예: [{"submission_id": 12, "answer": "학생 답 그대로", "ai_score": 2,
---               "ai_feedback": "…", "alt_score": 3, "model": "claude-haiku-5-5"}, …]
+--               "ai_feedback": "…", "alt_score": 3, "model": "claude-sonnet-5-5"}, …]
 --    - answer는 꼭 넣습니다. 제출의 답과 다르면 건너뜁니다(다른 답안 파일 · 견본 답안의 결과를 막으려고).
 --    - 확정한 줄은 그대로 둡니다. 점수가 빈 줄(채점하지 못한 답) · 만점을 넘는 점수는 건너뜁니다.
 --    - 돌려주는 것: {"written": 올린 줄, "kept_confirmed": 확정이라 그대로 둔 줄,

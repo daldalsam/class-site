@@ -12,7 +12,9 @@
 //    node 채점/grade.mjs --yes       채점하기
 //  고를 것
 //    --file 채점/답안-2027-01-22.csv  답안 파일(없으면 채점 폴더의 가장 새 「답안…csv」, 그것도 없으면 견본-답안.csv)
-//    --model claude-sonnet-5-5         모델(없으면 claude-haiku-5-5 — 가장 쌈). 결과는 「결과-모델-답안….csv」에 따로
+//    --model haiku                     모델(없으면 .env.local의 JBAI_MODEL, 그것도 없으면 가장 새 Sonnet).
+//                                      sonnet · opus · haiku는 그 갈래의 가장 새 것(가장 싼 것은 haiku), 모델 ID(claude-sonnet-5-5 등)는 그대로.
+//                                      모델을 정해 두면 결과는 「결과-모델-답안….csv」에 따로
 //    --limit 5                         앞에서 5개만 채점
 //    --rubric 채점/채점-기준.md         채점 기준 파일
 //
@@ -28,9 +30,9 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import {
   JBAI_BASE_URL,
-  DEFAULT_MODEL,
   MAX_OUTPUT_TOKENS,
-  PRICES,
+  priceOf,
+  pickModel,
   buildMessages,
   findNumber,
   round,
@@ -59,7 +61,7 @@ const USAGE = `쓰는 법
   node 채점/grade.mjs             미리 보기(채점은 하지 않음)
   node 채점/grade.mjs --yes       채점하기
 고를 것
-  --file 채점/답안-….csv  답안 파일     --model 모델 ID     --limit 5(앞에서 5개만)     --rubric 채점/채점-기준.md`;
+  --file 채점/답안-….csv  답안 파일     --model haiku(또는 모델 ID)     --limit 5(앞에서 5개만)     --rubric 채점/채점-기준.md`;
 
 function parseArgs(argv) {
   const args = { yes: false, check: false };
@@ -72,7 +74,7 @@ function parseArgs(argv) {
     else if (a === "--check") args.check = true;
     else if (["--file", "--model", "--limit", "--rubric"].includes(a)) {
       const value = argv[++i];
-      if (value == null || value.startsWith("--") || !value.trim()) fail(`${a} 뒤에 값을 적어요. 예) ${a} ${{ "--file": "채점/답안-2027-01-22.csv", "--model": DEFAULT_MODEL, "--limit": "5", "--rubric": "채점/채점-기준.md" }[a]}`);
+      if (value == null || value.startsWith("--") || !value.trim()) fail(`${a} 뒤에 값을 적어요. 예) ${a} ${{ "--file": "채점/답안-2027-01-22.csv", "--model": "haiku", "--limit": "5", "--rubric": "채점/채점-기준.md" }[a]}`);
       args[a.slice(2)] = value.trim();
     } else fail(`모르는 옵션이에요: ${a}\n\n${USAGE}`);
   }
@@ -234,7 +236,14 @@ function getCredits() {
 const args = parseArgs(process.argv.slice(2));
 const env = loadEnv();
 KEY = (env?.JBAI_API_KEY || "").trim();
-const model = args.model || env?.JBAI_MODEL || DEFAULT_MODEL;
+const modelSetting = (args.model || env?.JBAI_MODEL || "").trim(); // 비우면 가장 새 Sonnet
+let model = "";
+let modelHow = "";
+async function chooseModel() {
+  const pick = await pickModel({ baseUrl: BASE_URL, key: KEY, setting: modelSetting });
+  model = pick.model;
+  modelHow = pick.how;
+}
 
 function requireKey() {
   if (!env) fail(".env.local 파일이 없어요. Claude에게 「키 넣을 파일을 메모장으로 열어 줘」라고 해요.");
@@ -247,7 +256,9 @@ if (args.check) {
   console.log(`키가 들어 있어요(${KEY.length}글자). 전북AI에 닿는지 보는 중…`);
   const c = await getCredits();
   if (c.status !== 200) fail(c.note || `전북AI가 ${c.status}로 답했어요.`); // 200이 아니면(404 · 429 · 500 등) 닿았다고 하지 않음
+  await chooseModel();
   console.log(`✓ 전북AI에 닿았어요. 남은 크레딧: ${c.value ?? "(읽지 못함)"} ${c.note}`);
+  console.log(`  모델: ${model} (${modelHow})`);
   process.exit(0);
 }
 
@@ -257,21 +268,22 @@ let answers = readAnswers(answerFile).filter((a) => a.answer);
 if (rubric.content) answers = answers.filter((a) => !a.content || a.content === rubric.content);
 if (answers.length === 0) fail(`채점할 답이 없어요(콘텐츠 「${rubric.content}」의 답이 있는지 확인해요).`);
 
+await chooseModel(); // 키가 없으면 목록을 받지 못해 고정 값(claude-sonnet-5-5 등)으로 어림만 합니다
 const cache = loadCache();
 const pending = answers.filter((a) => !cache[cacheKey(model, rubric, a.answer)]);
 const limit = args.limit ? parseInt(args.limit, 10) : pending.length;
 const todo = pending.slice(0, limit);
-// 기본이 아닌 모델로 채점하면 결과 파일 이름에 모델을 붙입니다(기본 모델의 결과를 덮어쓰지 않게).
-const outFile = join(HERE, model === DEFAULT_MODEL ? `결과-${basename(answerFile)}` : `결과-${model}-${basename(answerFile)}`);
+// 모델을 정해 두고(--model · JBAI_MODEL) 채점하면 결과 파일 이름에 모델을 붙입니다(기본 결과를 덮어쓰지 않게).
+const outFile = join(HERE, modelSetting ? `결과-${model}-${basename(answerFile)}` : `결과-${basename(answerFile)}`);
 
 console.log("");
 console.log(`답안 파일 : ${basename(answerFile)}`);
 console.log(`채점 기준 : ${basename(rubric.file)} (만점 ${rubric.maxScore}${rubric.content ? `, 콘텐츠 「${rubric.content}」` : ""})`);
-console.log(`모델      : ${model}`);
+console.log(`모델      : ${model} (${modelHow})`);
 console.log(`답        : 모두 ${answers.length}개 · 이미 채점 ${answers.length - pending.length}개(건너뜀) · 이번에 ${todo.length}개`);
 
 // 우리 셈 어림: 한국어는 대략 한 글자에 한 토큰으로 넉넉히 셉니다.
-const price = PRICES[model];
+const price = priceOf(model); // 단가표에 없는 새 모델은 같은 갈래의 단가로
 const inChars = todo.reduce((s, a) => s + buildMessages(rubric, a.answer).reduce((t, m) => t + m.content.length, 0), 0);
 const roughCredits = price ? round((inChars / 1000) * price[0] + ((todo.length * 150) / 1000) * price[1]) : null;
 
@@ -314,6 +326,7 @@ let done = 0;
 let failed = 0;
 let tokensIn = 0;
 let tokensOut = 0;
+let charged = null; // 전북AI가 알려 준 차감 크레딧의 합(billing.deducted_credit — 오는 계정만)
 
 async function gradeOne(a) {
   const r = await gradeWithJbai({ baseUrl: BASE_URL, key: KEY, model, rubric, answer: a.answer, where: "cli" });
@@ -323,6 +336,7 @@ async function gradeOne(a) {
   }
   tokensIn += r.usage?.in || 0;
   tokensOut += r.usage?.out || 0;
+  if (typeof r.usage?.credit === "number") charged = (charged || 0) + r.usage.credit;
   return r;
 }
 
@@ -362,6 +376,7 @@ appendFileSync(
 console.log("");
 console.log(`✓ 채점 ${done}개${failed ? ` · 못 한 것 ${failed}개(다시 실행하면 그것만 다시 해요)` : ""}`);
 console.log(`결과      : 채점/${basename(outFile)} (엑셀로 열 수 있어요)`);
-console.log(`쓴 크레딧 : 잔액 차이 ${used ?? "(읽지 못함)"} · 토큰 입력 ${tokensIn} / 출력 ${tokensOut} · 우리 셈 ${roughUsed ?? "-"}`);
-if (done > 0 && used != null) console.log(`답 한 개에 약 ${round(used / done)} 크레딧`);
+console.log(`쓴 크레딧 : ${charged != null ? `전북AI 차감 ${round(charged)} · ` : ""}잔액 차이 ${used ?? "(읽지 못함)"} · 토큰 입력 ${tokensIn} / 출력 ${tokensOut} · 우리 셈 ${roughUsed ?? "-"}`);
+const perAnswer = charged ?? used;
+if (done > 0 && perAnswer != null) console.log(`답 한 개에 약 ${round(perAnswer / done)} 크레딧`);
 console.log("");
