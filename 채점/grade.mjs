@@ -30,13 +30,10 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import {
   JBAI_BASE_URL,
-  MAX_OUTPUT_TOKENS,
   priceOf,
   pickModel,
   buildMessages,
-  findNumber,
   round,
-  callJbai,
   getCredits as fetchCredits,
   gradeOne as gradeWithJbai,
 } from "../lib/grading.mjs";
@@ -223,10 +220,6 @@ function loadCache() {
 
 let KEY = "";
 
-function api(method, path, body) {
-  return callJbai({ baseUrl: BASE_URL, key: KEY, method, path, body });
-}
-
 function getCredits() {
   return fetchCredits({ baseUrl: BASE_URL, key: KEY, where: "cli" });
 }
@@ -282,10 +275,11 @@ console.log(`채점 기준 : ${basename(rubric.file)} (만점 ${rubric.maxScore}
 console.log(`모델      : ${model} (${modelHow})`);
 console.log(`답        : 모두 ${answers.length}개 · 이미 채점 ${answers.length - pending.length}개(건너뜀) · 이번에 ${todo.length}개`);
 
-// 우리 셈 어림: 한국어는 대략 한 글자에 한 토큰으로 넉넉히 셉니다.
+// 우리 셈 어림: 입력은 한국어 한 글자에 한 토큰, 출력은 답 하나에 270토큰으로 셉니다(2026-12-30에 답 하나를 재니 266토큰).
+const OUT_TOKENS_GUESS = 270;
 const price = priceOf(model); // 단가표에 없는 새 모델은 같은 갈래의 단가로
 const inChars = todo.reduce((s, a) => s + buildMessages(rubric, a.answer).reduce((t, m) => t + m.content.length, 0), 0);
-const roughCredits = price ? round((inChars / 1000) * price[0] + ((todo.length * 150) / 1000) * price[1]) : null;
+const roughCredits = price ? round((inChars / 1000) * price[0] + ((todo.length * OUT_TOKENS_GUESS) / 1000) * price[1]) : null;
 
 function writeResults() {
   const out = [["제출번호", "학생", "콘텐츠", "답", "점수", "다른 후보", "피드백", "모델"]];
@@ -303,15 +297,11 @@ if (todo.length === 0) {
 }
 
 let before = { value: null, note: "" };
-let estimate = null;
 if (env && KEY) {
   before = await getCredits();
-  const e = await api("POST", "/estimate/", { model, messages: buildMessages(rubric, todo[0].answer), max_tokens: MAX_OUTPUT_TOKENS });
-  const one = e.ok ? findNumber(e.data, [/estimat/i, /credit|cost/i, /total/i]) : null;
-  if (one != null) estimate = round(one * todo.length);
 }
 console.log(`남은 크레딧 : ${before.value ?? "(읽지 못함)"}${before.note ? ` — ${before.note}` : ""}`);
-console.log(`이번 어림  : 견적 API ${estimate ?? "(읽지 못함)"} · 우리 셈 ${roughCredits ?? "(단가표에 없는 모델)"} 크레딧`);
+console.log(`이번 어림  : ${roughCredits != null ? `약 ${roughCredits} 크레딧(우리 셈)` : "(단가표에 없는 모델)"}`);
 
 if (!args.yes) {
   console.log("\n아직 채점하지 않았어요. 채점하려면 --yes를 붙여 다시 실행해요.\n");
